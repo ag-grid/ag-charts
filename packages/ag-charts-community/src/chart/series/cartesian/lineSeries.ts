@@ -969,6 +969,9 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
         const datum = this.processedData?.dataSources.get(this.id)?.data?.[datumIndex];
         return lineAreaTooltipContent(this, inputs, datum, datumIndex, {
             fallbackLabel: this.keyName(this.options.yKey),
+            axisText: (axis, value, key, allowNull) =>
+                this.getAxisValueText(axis, 'tooltip', value, datum, key, this.options.legendItemName, allowNull),
+            format: (content, params) => this.formatTooltipWithContext(this.options.tooltip, content, params),
             symbol: () => this.legendItemSymbol(),
             itemStyle: (params) =>
                 this.markerItemStyle(this.markerView, this.options.marker, datumIndex, datum, false, params),

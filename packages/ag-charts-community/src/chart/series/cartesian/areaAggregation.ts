@@ -11,11 +11,11 @@ import {
 } from './lineAreaAggregation';
 
 export interface AreaSeriesDataAggregationFilter extends LineAreaAggregationFilter {
-    /** Where each bucket starts in `indices`, plus the last index, so that the fill closes per bucket. */
+    /** Bucket starts in `indices`, plus the last index to close the final fill. */
     metaIndices: Uint32Array;
 }
 
-/** Two passes, counting then filling, so that the indices fit their TypedArrays exactly. */
+/** Counts before filling, so that the TypedArrays fit exactly. */
 function buildAreaLevel(
     xValues: any[],
     d0: number,
@@ -27,7 +27,7 @@ function buildAreaLevel(
     candidates: Uint32Array | undefined,
     existingFilter: AreaSeriesDataAggregationFilter | undefined
 ): AreaSeriesDataAggregationFilter {
-    // OPTIMIZATION: indexed loops, as `for...of` over a TypedArray allocates an iterator result per element until optimised.
+    // OPTIMIZATION: `for...of` over a TypedArray allocates per element until optimised.
     const length = candidates?.length ?? xValues.length;
     let indicesCount = 0;
     let metaIndicesCount = 0;
@@ -71,7 +71,6 @@ function buildAreaLevel(
     return { maxRange, metaIndices, indices, indexData, valueData };
 }
 
-/** Computes the levels of an area, each keeping the datums that are an extreme of their bucket. */
 export function computeAreaAggregation(
     domain: [number, number],
     xValues: any[],

@@ -11,8 +11,7 @@ import {
 
 export type LineSeriesDataAggregationFilter = LineAreaAggregationFilter;
 
-// OPTIMIZATION: two passes, counting then filling, fit the TypedArray exactly. The full scan and the narrowing of a finer
-// level are separate indexed loops, as sharing one slows the scan, and `for...of` over a TypedArray allocates per element.
+// OPTIMIZATION: scanning and narrowing in one loop slows the scan, and `for...of` over a TypedArray allocates.
 function scanIndices(
     xValues: any[],
     d0: number,
@@ -84,7 +83,6 @@ function buildLineLevel(
     return { maxRange, indices, indexData, valueData };
 }
 
-/** Computes the levels of a line, each keeping the datums that are an extreme of their bucket. */
 export function computeLineAggregation(
     domain: [number, number],
     xValues: any[],

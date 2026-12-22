@@ -5,7 +5,6 @@ import type {
     NormalisedLineSeriesOptions,
     NormalisedSeriesMarkerOptions,
     NormalisedSeriesMarkerStyle,
-    NormalisedSeriesTooltipOptions,
     PlainObject,
     RequireOptional,
     ScaleType,
@@ -15,9 +14,11 @@ import { ChartAxisDirection, HIDDEN_MARKER_STYLE, isDefined, withoutCasts } from
 import type {
     AgErrorBoundSeriesTooltipRendererParams,
     AgLineSeriesMarkerItemStylerParams,
+    AgLineSeriesTooltipRendererParams,
     NormalisedCallbackParams,
 } from 'ag-charts-types';
 
+import type { ChartAxis } from '../../chartAxis';
 import type { DataModel, DatumPropertyDefinition, ProcessedData, PropertyDefinition } from '../../data/dataModel';
 import {
     createDatumId,
@@ -29,17 +30,16 @@ import {
 import type { CategoryLegendDatum, ChartLegendType } from '../../legend/legendDatum';
 import type { LegendSymbolOptions } from '../../legend/legendSymbol';
 import type { Marker } from '../../marker/marker';
-import { type TooltipContent, isTooltipValueMissing } from '../../tooltip/tooltip';
+import { type TooltipContent, type TooltipStructuredContent, isTooltipValueMissing } from '../../tooltip/tooltip';
 import type { MarkerStyleCompute, Series } from '../series';
 import type { MarkerLayerStyle } from '../seriesMarker';
-import { isUnselected, stagedSelectionState, toHighlightString, toSelectionString } from '../seriesProperties';
-import { formatSeriesTooltip } from '../seriesTooltip';
+import { isUnselectedItem, toHighlightString, toSelectionString } from '../seriesProperties';
 import type { HighlightState, SelectionState, SeriesNodeDatum } from '../seriesTypes';
 import { type StyleView, itemStates } from '../styleView';
 import { datumStylerProperties } from '../util';
 import { type MarkerDrawMode, crossFilterHiddenKey, filterMarkerNodeData, hideMarkerWithSize0 } from './markerUtil';
 
-/** How the data model of a series stores its x values: an area groups by them, a line need not. */
+/** An area groups by its x values, so its data model stores them as keys; a line need not. */
 export type XColumnKind = 'key' | 'value';
 
 type LineAreaMarkerOptions = NormalisedSeriesMarkerOptions<any>;
@@ -47,9 +47,8 @@ type LineAreaMarkerOptions = NormalisedSeriesMarkerOptions<any>;
 type LineAreaOptions = Pick<
     NormalisedLineSeriesOptions,
     'xKey' | 'xName' | 'yKey' | 'yName' | 'legendItemName' | 'allowNullKeys' | 'showInLegend'
-> & { context?: unknown; marker: LineAreaMarkerOptions; tooltip: NormalisedSeriesTooltipOptions<any> };
+> & { context?: unknown; marker: LineAreaMarkerOptions };
 
-/** The public members of a line or area series that the helpers below read. */
 interface LineAreaSeries extends Pick<
     Series<any, any, any>,
     | 'id'
@@ -80,14 +79,13 @@ export interface LineAreaMarkerDatum extends SeriesNodeDatum {
     style?: NormalisedSeriesMarkerStyle;
 }
 
-/** What a marker item styler of either series type must be passed. */
 type ItemStylerParamRules = CallbackParamRules<AgLineSeriesMarkerItemStylerParams<unknown, unknown>> &
     NormalisedCallbackParams<
         NormalisedAreaSeriesMarkerItemStylerParams<unknown, unknown>,
         { fill: NormalisedColorType }
     >;
 
-/** The columns and domains that a marker item styler's params read, resolved once outside any per-datum loop. */
+/** Resolved once, outside any per-datum loop. */
 interface ItemStylerInputs {
     readonly xColumn: any[];
     readonly yColumn: any[];
@@ -103,7 +101,6 @@ interface MarkerPassCtx {
     readonly inputs: ItemStylerInputs | undefined;
 }
 
-/** How a marker style pass styles any line or area datum. */
 interface MarkerPass<TCache extends NormalisedSeriesMarkerStyle = NormalisedSeriesMarkerStyle> {
     readonly keyExtra?: (datum: LineAreaMarkerDatum) => string;
     readonly hoveredItemShadow?: boolean;
@@ -123,7 +120,7 @@ const NO_STYLER_PASS: MarkerPass = {
         const candidateState = series.getDataCandidacyState(datum.datumIndex);
         if (
             hideMarkerWithSize0(ctx.hideWithSize0, ctx.selectedOnly, datum) &&
-            isUnselected(stagedSelectionState(selectionState, candidateState))
+            isUnselectedItem(selectionState, candidateState)
         ) {
             return HIDDEN_MARKER_STYLE;
         }
@@ -141,7 +138,7 @@ const ITEM_STYLER_PASS: MarkerPass<Required<NormalisedSeriesMarkerStyle>> = {
     apply(series, ctx, datum, highlightState, selectionState, markerStyle) {
         const { datumIndex } = datum;
         const candidateState = series.getDataCandidacyState(datumIndex);
-        if (ctx.hideWithSize0 && isUnselected(stagedSelectionState(selectionState, candidateState))) {
+        if (ctx.hideWithSize0 && isUnselectedItem(selectionState, candidateState)) {
             return HIDDEN_MARKER_STYLE;
         }
         const { marker, markerView } = ctx;
@@ -167,7 +164,6 @@ const ITEM_STYLER_PASS: MarkerPass<Required<NormalisedSeriesMarkerStyle>> = {
     },
 };
 
-/** How each marker is styled: per datum given the `inputs` of an item styler, otherwise per state. */
 export function lineAreaMarkerPass(
     marker: LineAreaMarkerOptions,
     markerView: StyleView<MarkerLayerStyle>,
@@ -252,6 +248,8 @@ export function itemStylerParams(
     } satisfies ItemStylerParamRules;
 }
 
+type LineAreaTooltipParams = RequireOptional<Omit<AgLineSeriesTooltipRendererParams<any, any>, 'context'>>;
+
 export function lineAreaTooltipContent(
     series: LineAreaSeries,
     inputs: ItemStylerInputs,
@@ -259,13 +257,15 @@ export function lineAreaTooltipContent(
     datumIndex: number,
     parts: {
         fallbackLabel: string;
+        axisText: (axis: ChartAxis, value: unknown, key: string, allowNull?: boolean) => string;
+        format: (content: TooltipStructuredContent, params: LineAreaTooltipParams) => TooltipContent;
         symbol: () => LegendSymbolOptions;
         itemStyle: (params: object) => MarkerLayerStyle;
         moduleParams: () => PlainObject;
     }
 ): TooltipContent | undefined {
-    const { id: seriesId, axes, ctx, options } = series;
-    const { xKey, xName, yKey, yName, tooltip, legendItemName, allowNullKeys = false } = options;
+    const { id: seriesId, axes, options } = series;
+    const { xKey, xName, yKey, yName, allowNullKeys = false } = options;
     const xAxis = axes[ChartAxisDirection.X];
     const yAxis = axes[ChartAxisDirection.Y];
     const xValue = inputs.xColumn[datumIndex];
@@ -273,33 +273,17 @@ export function lineAreaTooltipContent(
 
     if (!xAxis || !yAxis || (xValue === undefined && !allowNullKeys)) return;
 
-    const axisText = (axis: typeof xAxis, value: unknown, key: string, allowNull?: boolean) =>
-        axis.formatDatum(
-            options,
-            value,
-            'tooltip',
-            seriesId,
-            legendItemName,
-            datum,
-            key,
-            undefined,
-            undefined,
-            undefined,
-            allowNull
-        );
-    const format = parts.itemStyle(itemStylerParams(series, inputs, datumIndex));
+    const style = parts.itemStyle(itemStylerParams(series, inputs, datumIndex));
 
-    return formatSeriesTooltip(
-        tooltip,
-        [options, ctx.chartService],
+    return parts.format(
         {
-            heading: axisText(xAxis, xValue, xKey, allowNullKeys),
+            heading: parts.axisText(xAxis, xValue, xKey, allowNullKeys),
             symbol: parts.symbol(),
             data: [
                 {
                     label: yName,
                     fallbackLabel: parts.fallbackLabel,
-                    value: axisText(yAxis, yValue, yKey),
+                    value: parts.axisText(yAxis, yValue, yKey),
                     missing: isTooltipValueMissing(yValue),
                 },
             ],
@@ -312,7 +296,7 @@ export function lineAreaTooltipContent(
             xName,
             yKey,
             yName,
-            ...withoutCasts(format),
+            ...withoutCasts(style),
             ...(parts.moduleParams() as RequireOptional<AgErrorBoundSeriesTooltipRendererParams>),
         }
     );
@@ -342,7 +326,6 @@ export function lineAreaLegendData(
     ];
 }
 
-/** The accumulated y column of a stacked series, and its normalised one. */
 export function stackedValueProperties(
     groupIndex: string | number,
     yKey: string,
@@ -367,7 +350,6 @@ export function stackedValueProperties(
     return props;
 }
 
-/** The pixels a marker covers either side of `center` on one axis. */
 export function markerCoordinateRange(
     marker: { enabled: boolean; size: number },
     center: number,

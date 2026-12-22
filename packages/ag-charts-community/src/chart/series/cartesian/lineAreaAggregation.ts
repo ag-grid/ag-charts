@@ -43,7 +43,7 @@ interface AggregationNeedsValueOf {
 }
 
 export interface LineAreaAggregationOptions<TFilter> extends AggregationNeedsValueOf {
-    /** Filters of an earlier pass, whose arrays are reused where the sizes match. */
+    /** Their arrays are reused where the sizes match. */
     existingFilters?: TFilter[];
     /** Computes only the level fitting this pixel range, rather than every level. */
     targetRange?: number;
@@ -84,7 +84,6 @@ type AggregationSource = [
 export type AggregationArgs<TFilter> = [...AggregationSource, existingFilters?: TFilter[]];
 export type PartialAggregationArgs<TFilter> = [...AggregationSource, targetRange: number, existingFilters?: TFilter[]];
 
-/** Whether the datum is one of its bucket's X or Y extremes. */
 export function isAggregationExtreme(
     xValues: any[],
     d0: number,
@@ -191,14 +190,12 @@ function resolveAggregationInput(
         rawXValues,
         rawXNeedsValueOf
     );
-    // Subtract the bigint domain-min from x and [d0,d1] together so a high-magnitude narrow-range x keeps full
-    // bucketing precision; falls back to an absolute narrow + aggregationDomain for non-bigint columns.
+    // Narrowing x and its domain together keeps full bucketing precision for a high-magnitude bigint x.
     const { xValues, domain } = narrowAggregationX(scale, epochXValues, domainInput);
     const yValues = yNeedsValueOf ? rawYValues : narrowBigIntColumnRelative(rawYValues);
     return { domain, xValues, yValues, xNeedsValueOf, yNeedsValueOf };
 }
 
-/** Aggregates the series' columns to every level; `xKind` is how its data model stores the x values. */
 export function aggregateFromDataModel<TFilter>(
     compute: ComputeAggregation<TFilter>,
     xKind: XColumnKind,
@@ -219,7 +216,6 @@ export function aggregateFromDataModel<TFilter>(
     return memoizedCompute(compute, xValues, yValues, domain[0], domain[1], xNeedsValueOf, yNeedsValueOf);
 }
 
-/** As {@link aggregateFromDataModel}, computing the level for `targetRange` and deferring the others. */
 export function aggregateFromDataModelPartial<TFilter extends LineAreaAggregationFilter>(
     compute: ComputeAggregation<TFilter>,
     xKind: XColumnKind,
@@ -243,7 +239,6 @@ export function aggregateFromDataModelPartial<TFilter extends LineAreaAggregatio
     return { immediate, computeRemaining };
 }
 
-/** Aggregates a series' processed data into its `manager`, unless the data is small enough to animate. */
 export function aggregateSeriesData<TFilter extends LineAreaAggregationFilter>(
     series: ScopeProvider & { readonly type: string },
     manager: AggregationManager<TFilter>,
