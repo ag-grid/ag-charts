@@ -24,6 +24,10 @@ export class EventMarkerScene extends AnnotationScene<EventMarkerDatum> {
     }
 
     update(datum: EventMarkerDatum, context: AnnotationContext) {
+        // A marker whose x was dropped as invalid has no place on the axis.
+        this.visible = datum.x != null;
+        if (!this.visible) return;
+
         this.marker.update(datum.marker, convertPoint(datum, context));
     }
 

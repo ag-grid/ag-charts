@@ -1667,9 +1667,33 @@ describe('Annotations', () => {
                 expect(chart.getState().annotations).toEqual(state);
             });
 
-            it('warns about and drops an x position, a y value and a readOnly of false', async () => {
+            it('shows no tooltip while the validation overlay is shown, and its tooltip once the overlay is dismissed', async () => {
+                await prepareChart(
+                    {
+                        annotations: [
+                            { ...marker(0.5, { tooltip: 'Launch' }), readOnly: false } as AgEventMarkerAnnotation,
+                        ],
+                    },
+                    { ...FIXED_AXES_OPTIONS, validations: { showOverlayOn: ['warning'] } }
+                );
+                expectWarningsCalls().toEqual([
+                    [warning('annotations[0][type=event-marker].readOnly', 'false', 'the value true')],
+                ]);
+                const centre = markerCentre(0.5);
+
+                await hoverAt(centre);
+                expect(shownTooltip()).toBeNull();
+
+                chartBody().querySelector<HTMLElement>('.ag-charts-validation-overlay__dismiss')?.click();
+                await waitForChartStability(chart);
+                await hoverAt({ x: centre.x, y: centre.y - 100 });
+                await hoverAt(centre);
+                expect(shownTooltip()?.textContent).toBe('Launch');
+            });
+
+            it('warns about and drops an x position, hiding the marker, a y value and a readOnly of false', async () => {
                 await prepareFixedAxesChart([
-                    marker(0.2, { x: { ratio: 0.2 } as never }),
+                    marker(0.2, { x: { ratio: 0.2 } as never, tooltip: 'Dropped' }),
                     marker(0.5, { y: 50 as never }),
                     { ...marker(0.8), readOnly: false } as AgEventMarkerAnnotation,
                 ]);
@@ -1683,6 +1707,9 @@ describe('Annotations', () => {
                 expect(position).not.toHaveProperty('x');
                 expect(value).toHaveProperty('y', { offset: 4 });
                 expect(writeable).toHaveProperty('readOnly', true);
+
+                await hoverAt(markerCentre(0));
+                expect(shownTooltip()?.textContent).not.toBe('Dropped');
             });
         });
     });

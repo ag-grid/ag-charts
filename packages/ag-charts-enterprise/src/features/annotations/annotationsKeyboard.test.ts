@@ -312,6 +312,18 @@ describe('Annotations keyboard navigation', () => {
             expect(items()[0].textContent).toMatch(/^E, [^,]+, Event Marker annotation$/);
         });
 
+        it('opens no options toolbar for a marker', async () => {
+            await prepareChart([marker('07-01', 'E')]);
+            const state = chart.getState().annotations;
+
+            await openOptions(0);
+            await keyDown(items()[0], ' ');
+
+            expect(toolbarPopover()).toBeNull();
+            expect(activeElement()).toBe(items()[0]);
+            expect(chart.getState().annotations).toEqual(state);
+        });
+
         it('shows the tooltip of the focused marker, even once the pointer leaves, until Escape is pressed or the focus leaves', async () => {
             await prepareChart([marker('03-01', 'A'), marker('09-01', 'B')]);
             const { x, y } = getSeriesRect(chart);

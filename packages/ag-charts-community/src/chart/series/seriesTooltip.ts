@@ -44,10 +44,7 @@ function buildLineWithMarkerDefaults(
 }
 
 /** The marker with a stock dash name from the renderer resolved to its array. */
-function resolveMarkerLineDash<M extends { lineDash?: PixelSize[] | AgLineDashName; strokeWidth?: number }>(
-    marker: M | undefined
-) {
-    if (marker == null) return marker;
+function resolveMarkerLineDash<M extends { lineDash?: PixelSize[] | AgLineDashName; strokeWidth?: number }>(marker: M) {
     const lineDash = resolveLineDash(marker.lineDash, marker.strokeWidth);
     return lineDash === marker.lineDash ? marker : { ...marker, lineDash };
 }
@@ -81,7 +78,7 @@ export function applyTooltipResult(
         const symbol: LegendSymbolOptions | undefined =
             content.symbol || overrides.symbol
                 ? {
-                      marker: resolveMarkerLineDash(mergedMarker) ?? { enabled: false },
+                      marker: resolveMarkerLineDash(mergedMarker),
                       // Built from the unresolved `mergedMarker` on purpose: a name that the line inherits
                       // scales by the line's width, not the marker's.
                       line: buildLineWithMarkerDefaults(mergedLineInput, mergedMarker),
