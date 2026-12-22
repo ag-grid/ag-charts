@@ -544,7 +544,6 @@ exports[`Annotation datum lifecycle > serialised state > serialises a note annot
       "strokeWidth": 1,
     },
     "color": "#000",
-    "fill": "#464646",
     "fontFamily": "Verdana, sans-serif",
     "fontSize": 14,
     "handle": {
@@ -552,9 +551,19 @@ exports[`Annotation datum lifecycle > serialised state > serialises a note annot
       "strokeOpacity": 1,
       "strokeWidth": 2,
     },
-    "stroke": "white",
-    "strokeOpacity": 1,
-    "strokeWidth": 1,
+    "marker": {
+      "fill": "#464646",
+      "label": {
+        "fontFamily": "Verdana, sans-serif",
+        "fontSize": 12,
+        "fontWeight": "bold",
+      },
+      "shape": "note",
+      "size": 22,
+      "stroke": "white",
+      "strokeOpacity": 1,
+      "strokeWidth": 1,
+    },
     "text": "Note",
     "type": "note",
     "x": {
@@ -895,7 +904,6 @@ exports[`Annotation datum lifecycle > serialised state > serialises an anchored-
       "strokeWidth": 1,
     },
     "color": "#000",
-    "fill": "#464646",
     "fontFamily": "Verdana, sans-serif",
     "fontSize": 14,
     "handle": {
@@ -903,9 +911,19 @@ exports[`Annotation datum lifecycle > serialised state > serialises an anchored-
       "strokeOpacity": 1,
       "strokeWidth": 2,
     },
-    "stroke": "white",
-    "strokeOpacity": 1,
-    "strokeWidth": 1,
+    "marker": {
+      "fill": "#464646",
+      "label": {
+        "fontFamily": "Verdana, sans-serif",
+        "fontSize": 12,
+        "fontWeight": "bold",
+      },
+      "shape": "note",
+      "size": 22,
+      "stroke": "white",
+      "strokeOpacity": 1,
+      "strokeWidth": 1,
+    },
     "text": "Anchored Note",
     "type": "anchored-note",
     "x": {

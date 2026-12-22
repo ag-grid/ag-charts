@@ -11,6 +11,7 @@ import type {
 import {
     clickAction,
     deproxy,
+    differingBytes,
     doubleClickAction,
     dragAction,
     expectErrorsCalls,
@@ -191,6 +192,42 @@ describe('Annotations', () => {
             });
             expect(themes['fibonacci-retracement'].strokes).toEqual(strokes);
         });
+
+        const NOTE_AT = { x: { __type: 'date', value: '2024-07-01' }, y: 75 } as const;
+        it.each([
+            ['a note', 'its deprecated top-level fill', { type: 'note', ...NOTE_AT }, { fill: RED }, RED, true],
+            ['a note', 'its marker fill', { type: 'note', ...NOTE_AT }, { marker: { fill: GREEN } }, GREEN, false],
+            [
+                'a note',
+                'its deprecated top-level fill over its marker fill',
+                { type: 'note', ...NOTE_AT },
+                { fill: RED, marker: { fill: GREEN } },
+                RED,
+                true,
+            ],
+            [
+                'an anchored-note',
+                'its deprecated top-level fill over its marker fill',
+                { type: 'anchored-note', x: { ratio: 0.5 }, y: { ratio: 0.5 } },
+                { fill: RED, marker: { fill: GREEN } },
+                RED,
+                true,
+            ],
+        ] as const)(
+            'fills %s marker from %s in a theme override',
+            async (_type, _name, at, styles, fill, deprecated) => {
+                await prepareChart(
+                    { annotations: [{ ...at, text: 'Themed' }] },
+                    {
+                        ...ANNOTATIONS_EXAMPLE_OPTIONS,
+                        theme: { overrides: { common: { annotations: { [at.type]: styles } } } },
+                    }
+                );
+                expect(chart.getState().annotations?.[0]).toMatchObject({ marker: { fill } });
+                const warning = `AG Charts - Option \`theme.overrides.common.annotations.${at.type}.fill\` is deprecated. Use \`marker.fill\` instead.`;
+                expectWarningsCalls().toEqual(deprecated ? [[warning]] : []);
+            }
+        );
     });
 
     describe('malformed initialState', () => {
@@ -338,6 +375,80 @@ describe('Annotations', () => {
                 ],
             });
             await compare();
+        });
+
+        it('should render note markers of each shape, with labels, an image fill and a dashed stroke', async () => {
+            const at = (month: string, y: number) => ({ x: { __type: 'date' as const, value: `2024-${month}-01` }, y });
+            const avatar = `${process.cwd()}/packages/ag-charts-website/public/example-assets/docs-images/ag-grid-logomark.png`;
+            await prepareChart({
+                annotations: [
+                    { type: 'note', text: 'Default', ...at('02', 80) },
+                    { type: 'note', text: 'Letter', ...at('03', 80), marker: { label: { text: 'B' } } },
+                    {
+                        type: 'note',
+                        text: 'Circle',
+                        ...at('04', 80),
+                        marker: { shape: 'circle', size: 24, fill: 'seagreen', label: { text: 'A' } },
+                    },
+                    {
+                        type: 'note',
+                        text: 'Avatar',
+                        ...at('05', 80),
+                        marker: {
+                            shape: 'circle',
+                            size: 32,
+                            fill: { type: 'image', url: avatar, fit: 'cover' },
+                            stroke: 'black',
+                            strokeWidth: 2,
+                        },
+                    },
+                    {
+                        type: 'note',
+                        text: 'Dashed',
+                        ...at('06', 80),
+                        marker: { shape: 'square', size: 20, fill: 'gold', stroke: 'black', lineDash: 'dash' },
+                    },
+                    { type: 'note', text: 'Pin', ...at('07', 80), marker: { shape: 'pin', size: 30, fill: 'tomato' } },
+                    {
+                        type: 'anchored-note',
+                        text: 'Anchored',
+                        x: { ratio: 0.9 },
+                        y: { ratio: 0.3 },
+                        marker: { shape: 'star', size: 28, label: { text: '!', color: 'yellow' } },
+                    },
+                ],
+            });
+            await compare();
+        });
+
+        it('spaces the lines of a marker label by its lineHeight', async () => {
+            await prepareChart();
+            const label = { text: 'A\nB' };
+            const note = { type: 'note', text: 'Lines', x: { __type: 'date', value: '2024-07-01' }, y: 75 };
+            const natural = await applyAnnotations([{ ...note, marker: { shape: 'circle', size: 40, label } }]);
+            const spaced = await applyAnnotations([
+                { ...note, marker: { shape: 'circle', size: 40, label: { ...label, lineHeight: 30 } } },
+            ]);
+
+            expect(differingBytes(spaced, natural)).toBeGreaterThan(0);
+        });
+
+        const SAVED_NOTE = { type: 'note', text: 'Saved', x: { __type: 'date', value: '2024-07-01' }, y: 75 } as const;
+
+        it('should draw a note saved with its colours at the top level as before, with them moved to its marker', async () => {
+            const colors = { fill: RED, fillOpacity: 0.5, stroke: GREEN, strokeOpacity: 0.8, strokeWidth: 3 };
+            await prepareChart({ annotations: [{ ...SAVED_NOTE, ...colors }] });
+            await compare();
+
+            const [saved] = chart.getState().annotations ?? [];
+            expect(saved).toMatchObject({ marker: colors });
+            expect(saved).not.toHaveProperty('fill');
+        });
+
+        it('keeps the marker fill of a note saved with a top-level fill as well', async () => {
+            await prepareChart({ annotations: [{ ...SAVED_NOTE, fill: RED, marker: { fill: GREEN } }] });
+
+            expect(chart.getState().annotations?.[0]).toMatchObject({ marker: { fill: GREEN } });
         });
 
         it('should render a callout annotation', async () => {
@@ -2396,7 +2507,14 @@ describe('Annotations', () => {
                     await pickDialogColor(0, BLUE);
                     await editCoordinate('Y', '70');
                 },
-                expected: { type: 'note', text: 'Edited note', fontSize: 28, color: GREEN, fill: BLUE, y: 70 },
+                expected: {
+                    type: 'note',
+                    text: 'Edited note',
+                    fontSize: 28,
+                    color: GREEN,
+                    marker: { fill: BLUE },
+                    y: 70,
+                },
             },
             {
                 annotation: {

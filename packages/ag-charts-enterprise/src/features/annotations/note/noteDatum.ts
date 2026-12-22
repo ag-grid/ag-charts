@@ -1,12 +1,21 @@
-import { type FillFields, type StrokeFields, defineAnnotationDatum } from '../annotationDatum';
+import { isString } from 'ag-charts-core';
+
+import {
+    type FillFields,
+    type MarkerDatum,
+    type StrokeFields,
+    createMarkerDatum,
+    defineAnnotationDatum,
+} from '../annotationDatum';
 import { type AnnotationOptionsColorPickerType, AnnotationType } from '../annotationTypes';
 import { type TextualPointDatum, createTextualPointDatum } from '../datum/textualDatum';
 
 interface NoteBackgroundDatum extends FillFields, StrokeFields {}
 
-export interface NoteTypeDatum extends TextualPointDatum, FillFields, StrokeFields {
+export interface NoteTypeDatum extends TextualPointDatum {
     type: AnnotationType.Note | AnnotationType.AnchoredNote;
     background: NoteBackgroundDatum;
+    marker: MarkerDatum;
 }
 
 export interface NoteDatum extends NoteTypeDatum {
@@ -18,13 +27,13 @@ export interface AnchoredNoteDatum extends NoteTypeDatum {
 }
 
 function createNoteTypeDatum() {
-    return { ...createTextualPointDatum(), background: {} };
+    return { ...createTextualPointDatum(), background: {}, marker: createMarkerDatum() };
 }
 
 function getNoteDefaultColor(datum: NoteTypeDatum, colorPickerType: AnnotationOptionsColorPickerType) {
     switch (colorPickerType) {
         case 'line-color':
-            return datum.fill;
+            return isString(datum.marker.fill) ? datum.marker.fill : undefined;
         case 'text-color':
             return datum.color;
     }
@@ -33,7 +42,7 @@ function getNoteDefaultColor(datum: NoteTypeDatum, colorPickerType: AnnotationOp
 function getNoteDefaultOpacity(datum: NoteTypeDatum, colorPickerType: AnnotationOptionsColorPickerType) {
     switch (colorPickerType) {
         case 'line-color':
-            return datum.fillOpacity;
+            return datum.marker.fillOpacity;
         case 'text-color':
             return undefined;
     }
