@@ -8,17 +8,13 @@ import {
     type NormalisedGaugeColorStop,
     type NormalisedGaugeSeriesStyle,
     type NormalisedLinearGaugeBarOptions,
-    type NormalisedLinearGaugeDefaultTargetOptions,
     type NormalisedLinearGaugeScaleOptions,
-    type NormalisedLinearGaugeTargetOptions,
     type NormalisedTextOrSegments,
     boxContains,
     cachedTextMeasurer,
-    getColorStops,
     isArray,
     labelLineAlign,
     measureTextSegments,
-    toNumberOrUndefined,
     toPlainText,
     toTextString,
 } from 'ag-charts-core';
@@ -31,6 +27,7 @@ import {
     type GaugePointLabelDatum,
     gaugeLabelDatum,
 } from '../gauge-util/labelPlacement';
+import { gaugeColorStops, gaugeScaleStyle, gaugeStyle } from '../gauge-util/style';
 import { type LabelFormatting, formatSingleLabel } from '../util/labelFormatter';
 import type { LinearGaugeLabelDatum } from './linearGaugeTypes';
 
@@ -41,14 +38,11 @@ function createLinearGradient(
     scale: LinearScale,
     horizontal: boolean
 ): InternalAgGradientColor {
-    // Colour-stop positions are fractional thresholds, so Number is exact enough here.
-    const stops = fills?.map(({ color, stop }) => ({ color, stop: toNumberOrUndefined(stop) })) ?? [];
-    const colorStops = getColorStops(stops, defaultColorRange, scale.domain.map(Number), fillMode);
     return {
         type: 'gradient',
         gradient: 'linear',
         colorSpace: 'oklch',
-        colorStops,
+        colorStops: gaugeColorStops(fills, fillMode, defaultColorRange, scale),
         rotation: horizontal ? 90 : 0,
         bounds: 'series',
     };
@@ -60,9 +54,8 @@ export function getLinearGaugeBarStyle(
     horizontal: boolean,
     scale: LinearScale
 ): Required<NormalisedGaugeSeriesStyle> {
-    const { fill, fills, fillMode, fillOpacity, stroke, strokeWidth, strokeOpacity, lineDash, lineDashOffset } = bar;
-    const barFill = fill ?? createLinearGradient(fills, fillMode, defaultColorRange, scale, horizontal);
-    return { fill: barFill, fillOpacity, stroke, strokeWidth, strokeOpacity, lineDash, lineDashOffset };
+    const { fill, fills, fillMode } = bar;
+    return gaugeStyle(bar, fill ?? createLinearGradient(fills, fillMode, defaultColorRange, scale, horizontal));
 }
 
 export function getLinearGaugeScaleStyle(
@@ -72,39 +65,10 @@ export function getLinearGaugeScaleStyle(
     horizontal: boolean,
     scale: LinearScale
 ): Required<NormalisedGaugeSeriesStyle> {
-    const {
-        fill,
-        fills,
-        defaultFill,
-        fillMode,
-        fillOpacity,
-        stroke,
-        strokeWidth,
-        strokeOpacity,
-        lineDash,
-        lineDashOffset,
-    } = scaleOptions;
-    const scaleFill =
-        fill ??
-        (barEnabled && (fills == null || fills.length === 0) ? defaultFill : undefined) ??
-        createLinearGradient(fills, fillMode, defaultColorRange, scale, horizontal);
-    return { fill: scaleFill, fillOpacity, stroke, strokeWidth, strokeOpacity, lineDash, lineDashOffset };
-}
-
-export function getLinearGaugeTargetStyle(
-    target: NormalisedLinearGaugeTargetOptions,
-    defaultTarget: NormalisedLinearGaugeDefaultTargetOptions
-): Required<NormalisedGaugeSeriesStyle> {
-    const {
-        fill = defaultTarget.fill,
-        fillOpacity = defaultTarget.fillOpacity,
-        stroke = defaultTarget.stroke,
-        strokeWidth = defaultTarget.strokeWidth,
-        strokeOpacity = defaultTarget.strokeOpacity,
-        lineDash = defaultTarget.lineDash,
-        lineDashOffset = defaultTarget.lineDashOffset,
-    } = target;
-    return { fill, fillOpacity, stroke, strokeWidth, strokeOpacity, lineDash, lineDashOffset };
+    const { fills, fillMode } = scaleOptions;
+    return gaugeScaleStyle(scaleOptions, barEnabled, () =>
+        createLinearGradient(fills, fillMode, defaultColorRange, scale, horizontal)
+    );
 }
 
 interface AnimatableRectDatum {

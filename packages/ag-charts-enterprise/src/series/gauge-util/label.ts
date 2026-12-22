@@ -3,6 +3,7 @@ import { type Node, type NormalisedTextOrSegments, isArray } from 'ag-charts-cor
 import type { AgNumericValue } from 'ag-charts-types';
 
 import { formatWithContext } from '../../utils/formatter';
+import type { GaugeLabelFont } from './gaugeTypes';
 
 interface GaugeLabelDatum {
     value: AgNumericValue;
@@ -46,4 +47,23 @@ export function getLabelText(seriesId: string, ctx: Ctx, datum: GaugeLabelDatum,
         labelFormat = formatWithContext(ctx, datum.formatter, { seriesId, datum: undefined, value });
     }
     return labelFormat == null || isArray(labelFormat) ? labelFormat : String(labelFormat);
+}
+
+export function pickGaugeLabelFont(
+    label: Pick<GaugeLabelFont, 'fontSize' | 'fontFamily' | 'truncate'> &
+        Partial<Omit<GaugeLabelFont, 'fill'>> & { color?: string }
+): GaugeLabelFont {
+    const { color, fontSize, minimumFontSize, fontStyle, fontWeight, fontFamily, lineHeight, truncate, collision } =
+        label;
+    return {
+        fill: color,
+        fontSize,
+        minimumFontSize,
+        fontStyle,
+        fontWeight,
+        fontFamily,
+        lineHeight,
+        truncate,
+        collision,
+    };
 }

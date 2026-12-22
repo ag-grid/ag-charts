@@ -6,17 +6,13 @@ import {
     type NormalisedGaugeColorStop,
     type NormalisedGaugeSeriesStyle,
     type NormalisedRadialGaugeBarOptions,
-    type NormalisedRadialGaugeDefaultTargetOptions,
     type NormalisedRadialGaugeScaleOptions,
-    type NormalisedRadialGaugeTargetOptions,
     type NormalisedTextOrSegments,
     SectorBox,
     Text,
-    getColorStops,
     normalizeAngle360,
     normalizeAngle360Inclusive,
     toDegrees,
-    toNumberOrUndefined,
     toPlainText,
 } from 'ag-charts-core';
 import type { BoxBounds, Sector, Selection } from 'ag-charts-core';
@@ -31,6 +27,7 @@ import {
     gaugeLabelLineLayout,
     growBox,
 } from '../gauge-util/labelPlacement';
+import { gaugeColorStops, gaugeScaleStyle, gaugeStyle } from '../gauge-util/style';
 import { type LabelFormatting, formatSingleLabel, formatStackedLabels } from '../util/labelFormatter';
 import type { RadialGaugeNeedle } from './radialGaugeNeedle';
 import { LabelType, type RadialGaugeLabelDatum } from './radialGaugeTypes';
@@ -41,15 +38,12 @@ function createConicGradient(
     defaultColorRange: string[],
     scale: LinearScale
 ): InternalAgGradientColor {
-    const { domain, range } = scale;
-    const [startAngle, endAngle] = range;
+    const [startAngle, endAngle] = scale.range;
 
     const conicAngle = normalizeAngle360((startAngle + endAngle) / 2 + Math.PI);
     const sweepAngle = normalizeAngle360Inclusive(endAngle - startAngle);
 
-    // Colour-stop positions are fractional thresholds, so Number is exact enough here.
-    const stops = fills?.map(({ color, stop }) => ({ color, stop: toNumberOrUndefined(stop) })) ?? [];
-    const colorStops = getColorStops(stops, defaultColorRange, domain.map(Number), fillMode).map(
+    const colorStops = gaugeColorStops(fills, fillMode, defaultColorRange, scale).map(
         ({ color, stop }): GradientColorStop => {
             stop = Math.min(Math.max(stop, 0), 1);
             const angle = startAngle + sweepAngle * stop;
@@ -74,20 +68,8 @@ export function getRadialGaugeBarStyle(
     defaultColorRange: string[],
     scale: LinearScale
 ): Required<NormalisedGaugeSeriesStyle> {
-    const {
-        enabled,
-        fill,
-        fills,
-        fillMode,
-        fillOpacity,
-        stroke,
-        strokeWidth,
-        strokeOpacity,
-        lineDash,
-        lineDashOffset,
-    } = bar;
-    const barFill = enabled ? (fill ?? createConicGradient(fills, fillMode, defaultColorRange, scale)) : 'none';
-    return { fill: barFill, fillOpacity, stroke, strokeWidth, strokeOpacity, lineDash, lineDashOffset };
+    const { enabled, fill, fills, fillMode } = bar;
+    return gaugeStyle(bar, enabled ? (fill ?? createConicGradient(fills, fillMode, defaultColorRange, scale)) : 'none');
 }
 
 export function getRadialGaugeScaleStyle(
@@ -96,39 +78,10 @@ export function getRadialGaugeScaleStyle(
     defaultColorRange: string[],
     scale: LinearScale
 ): Required<NormalisedGaugeSeriesStyle> {
-    const {
-        fill,
-        fills,
-        defaultFill,
-        fillMode,
-        fillOpacity,
-        stroke,
-        strokeWidth,
-        strokeOpacity,
-        lineDash,
-        lineDashOffset,
-    } = scaleOptions;
-    const scaleFill =
-        fill ??
-        (barEnabled && (fills == null || fills.length === 0) ? defaultFill : undefined) ??
-        createConicGradient(fills, fillMode, defaultColorRange, scale);
-    return { fill: scaleFill, fillOpacity, stroke, strokeWidth, strokeOpacity, lineDash, lineDashOffset };
-}
-
-export function getRadialGaugeTargetStyle(
-    target: NormalisedRadialGaugeTargetOptions,
-    defaultTarget: NormalisedRadialGaugeDefaultTargetOptions
-): Required<NormalisedGaugeSeriesStyle> {
-    const {
-        fill = defaultTarget.fill,
-        fillOpacity = defaultTarget.fillOpacity,
-        stroke = defaultTarget.stroke,
-        strokeWidth = defaultTarget.strokeWidth,
-        strokeOpacity = defaultTarget.strokeOpacity,
-        lineDash = defaultTarget.lineDash,
-        lineDashOffset = defaultTarget.lineDashOffset,
-    } = target;
-    return { fill, fillOpacity, stroke, strokeWidth, strokeOpacity, lineDash, lineDashOffset };
+    const { fills, fillMode } = scaleOptions;
+    return gaugeScaleStyle(scaleOptions, barEnabled, () =>
+        createConicGradient(fills, fillMode, defaultColorRange, scale)
+    );
 }
 
 type AnimatableSectorDatum = {

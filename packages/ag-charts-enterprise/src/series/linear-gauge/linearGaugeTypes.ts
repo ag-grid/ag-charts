@@ -1,31 +1,14 @@
 import type { _ModuleSupport } from 'ag-charts-community';
 import type {
     NormalisedChartLabelStyleOptions,
-    NormalisedGaugeSeriesStyle,
     NormalisedLinearGaugeLabelOptions,
     NormalisedTextOrSegments,
 } from 'ag-charts-core';
-import type {
-    AgChartLabelCollisionOptions,
-    AgLinearGaugeLabelPlacement,
-    AgLinearGaugeMarkerShape,
-    AgNumericValue,
-    FontStyle,
-    FontWeight,
-    PaddingOptions,
-    TextWrap,
-} from 'ag-charts-types';
+import type { AgLinearGaugeLabelPlacement, TextWrap } from 'ag-charts-types';
 
-import type { GaugeTargetDatumLabel } from '../gauge-util/labelPlacement';
+import type { GaugeLabelDatum, GaugeNodeDatum, GaugeTargetDatum } from '../gauge-util/gaugeTypes';
 
-export enum NodeDataType {
-    Node,
-    Target,
-}
-
-export interface LinearGaugeNodeDatum extends _ModuleSupport.SeriesNodeDatum {
-    type: NodeDataType.Node;
-    readonly itemId: 'value' | 'scale' | `value-${number}` | `scale-${number}`;
+export interface LinearGaugeNodeDatum extends GaugeNodeDatum {
     x0: number;
     y0: number;
     x1: number;
@@ -40,42 +23,21 @@ export interface LinearGaugeNodeDatum extends _ModuleSupport.SeriesNodeDatum {
     bottomLeftCornerRadius: number;
     horizontalInset: number;
     verticalInset: number;
-    style: NormalisedGaugeSeriesStyle;
 }
 
-export interface LinearGaugeTargetDatum extends _ModuleSupport.SeriesNodeDatum {
-    type: NodeDataType.Target;
-    readonly itemId: `target-${number}`;
-    value: AgNumericValue;
-    text: string | undefined;
+export interface LinearGaugeTargetDatum extends GaugeTargetDatum {
     x: number;
     y: number;
-    shape: AgLinearGaugeMarkerShape;
-    size: number;
-    rotation: number;
-    label: GaugeTargetDatumLabel;
-    style: NormalisedGaugeSeriesStyle;
 }
 
-export interface LinearGaugeLabelDatum extends _ModuleSupport.SeriesNodeDatum {
+export interface LinearGaugeLabelDatum extends _ModuleSupport.SeriesNodeDatum, GaugeLabelDatum {
     placements: AgLinearGaugeLabelPlacement[];
     spacing: number;
     maxWidth: number | undefined;
     maxHeight: number | undefined;
     insideStyle: NormalisedChartLabelStyleOptions;
     outsideStyle: NormalisedChartLabelStyleOptions;
-    boxExtent: Required<PaddingOptions>;
     text: NormalisedTextOrSegments | undefined;
-    value: AgNumericValue;
-    fill: string | undefined;
-    fontStyle: FontStyle | undefined;
-    fontWeight: FontWeight | undefined;
-    fontSize: number;
-    minimumFontSize: number | undefined;
-    fontFamily: string;
-    lineHeight: number | undefined;
     wrapping: TextWrap;
-    truncate: boolean;
-    collision: AgChartLabelCollisionOptions | undefined;
     formatter: NormalisedLinearGaugeLabelOptions['formatter'];
 }
