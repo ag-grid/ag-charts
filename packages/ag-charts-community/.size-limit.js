@@ -14,6 +14,12 @@ const scenarios = [
         distLimit: '105 kB',
     },
     {
+        name: 'Bar chart',
+        import: '{ CartesianChartModule, BarSeriesModule, CategoryAxisModule, NumberAxisModule }',
+        srcLimit: '174 kB',
+        distLimit: '173 kB',
+    },
+    {
         name: 'PolarChart only',
         import: '{ PolarChartModule }',
         srcLimit: '91 kB',
