@@ -21,7 +21,7 @@ export const titleAxisThemeTemplate = {
         lineHeight: themeLineHeight('axisTitleLineHeight'),
         fontFamily: { $ref: 'axisTitleFontFamily' },
         color: { $ref: 'axisTitleColor' },
-        wrapping: 'always',
+        wrapping: 'on-space',
         truncate: true,
     },
 };

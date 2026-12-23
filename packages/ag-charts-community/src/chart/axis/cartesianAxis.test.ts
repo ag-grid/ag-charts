@@ -2793,6 +2793,42 @@ describe('CartesianAxis', () => {
             chart = await createChart(options);
             await compare('cartesian-axis-title-wrap-on-space');
         });
+
+        describe('small chart', () => {
+            const createSmallChart = async (title: AgNumberAxisOptions['title']) => {
+                const options: AgCartesianChartOptions = {
+                    title: { text: 'Fuel prices' },
+                    footnote: { text: 'Source: fuel price statistics' },
+                    data: NUMERIC_DATA,
+                    axes: {
+                        x: { type: 'number', position: 'bottom', title: { text: 'Date' } },
+                        y: { type: 'number', position: 'left', title },
+                    },
+                    series: [{ type: 'line', xKey: 'x', yKey: 'y' }],
+                };
+                prepareTestOptions(options);
+                options.width = 300;
+                options.height = 200;
+                chart = AgCharts.create(options);
+                await waitForChartStability(chart);
+            };
+
+            it.each<NonNullable<AgNumberAxisOptions['title']>>([
+                { text: 'Price in pence' },
+                { text: 'Temperature' },
+                { text: 'Temperature', truncate: false, maxWidth: 40 },
+            ])('truncates instead of splitting a word by default: %j', async (title) => {
+                await createSmallChart(title);
+                expect(getAxisTitleText(chart, 'left')).toMatch(/^\S+\u2026$/);
+            });
+
+            it('splits a word when wrapping is "always"', async () => {
+                await createSmallChart({ text: 'Temperature', wrapping: 'always' });
+                const lines = getAxisTitleText(chart, 'left').split('\n');
+                expect(lines.length).toBeGreaterThan(1);
+                expect(lines.join('')).toBe('Temperature');
+            });
+        });
     });
 
     describe('title orientation', () => {
