@@ -14,6 +14,8 @@ const DATA = [
     { x: 1, y: 1, size: 2 },
 ];
 
+const RANGE_AREA = { type: 'range-area', xKey: 'x', yLowKey: 'y', yHighKey: 'size' };
+
 const createOptions = (options: object, theme: AgChartTheme | AgChartThemeName, presetType?: PresetType) =>
     resolveChartOptions({ ...options, theme }, presetType);
 
@@ -75,6 +77,60 @@ describe.each(['ag-opal', 'ag-opal-dark'] as const)('%s option priority', (theme
             color: expect.any(String),
             padding: { top: expect.any(Number) },
         });
+    });
+
+    describe.each([
+        ['gradient', { gradient: 'radial', colorStops: expect.any(Array) }],
+        ['pattern', { pattern: expect.any(String), stroke: expect.any(String), backgroundFill: expect.any(String) }],
+        ['image', { fit: expect.any(String), repeat: expect.any(String), backgroundFill: expect.any(String) }],
+    ])('with a %s marker fill', (type, expected) => {
+        const fill = type === 'image' ? { type, url: 'image.png' } : { type };
+
+        it('keeps the defaults of the fill', () => {
+            const { series } = resolve(
+                {
+                    data: DATA,
+                    series: [
+                        { type: 'scatter', xKey: 'x', yKey: 'y', fill },
+                        { type: 'line', xKey: 'x', yKey: 'y', marker: { fill } },
+                        { ...RANGE_AREA, marker: { enabled: true, fill } },
+                        { ...RANGE_AREA, item: { low: { marker: { enabled: true, fill } } } },
+                    ],
+                },
+                theme
+            );
+            const [scatter, line, rangeArea, rangeAreaItem] = series;
+
+            for (const resolved of [
+                scatter.fill,
+                line.marker.fill,
+                rangeArea.marker.fill,
+                rangeArea.item.low.marker.fill,
+                rangeArea.item.high.marker.fill,
+                rangeAreaItem.item.low.marker.fill,
+            ]) {
+                expect(resolved).toMatchObject({ ...fill, ...expected });
+            }
+        });
+
+        it('keeps them when the fill comes from the overrides of the user', () => {
+            const overrides = { scatter: { series: { fill } } } as AgThemeOverrides;
+
+            expect(resolve(chartOf('scatter'), withOverrides(theme, overrides)).series[0].fill).toMatchObject({
+                ...fill,
+                ...expected,
+            });
+        });
+    });
+
+    it('draws both range area markers with the solid marker fill of the theme', () => {
+        const [{ marker, item }] = resolve(
+            { data: DATA, series: [{ ...RANGE_AREA, marker: { enabled: true } }] },
+            theme
+        ).series;
+
+        expect(marker.fill).toEqual(expect.any(String));
+        expect([item.low.marker.fill, item.high.marker.fill]).toEqual([marker.fill, marker.fill]);
     });
 
     it.each([

@@ -1057,7 +1057,10 @@ const transformOperations: Record<TransformOperation, TransformOperationDefiniti
     },
     $applyLineDash: { resolve: applyLineDashOperation, themeValue: (value, [, ...rest]) => [value, ...rest] },
     $applyPadding: { resolve: applyPaddingOperation, themeValue: (value, [defaultValue]) => [defaultValue, value] },
-    $applySwitch: { resolve: applySwitchOperation, themeValue: 'replace' },
+    $applySwitch: {
+        resolve: applySwitchOperation,
+        themeValue: (value, [condition, , ...cases]) => [condition, value, ...cases],
+    },
     $applyTheme: { resolve: applyThemeOperation, themeValue: 'replace' },
     $applyLeadTheme: { resolve: applyLeadThemeOperation, themeValue: 'replace' },
     $clone: { resolve: cloneOperation, themeValue: 'replace' },

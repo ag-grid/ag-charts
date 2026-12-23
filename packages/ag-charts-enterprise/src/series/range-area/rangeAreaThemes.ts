@@ -86,7 +86,7 @@ const RANGE_AREA_ITEM: WithThemeParams<RangeAreaItemOptions[keyof RangeAreaItemO
                     ],
                 },
 
-                fillThemeTemplate(FILL_GRADIENT_RADIAL_REVERSED_DEFAULTS),
+                fillThemeTemplate(FILL_GRADIENT_RADIAL_REVERSED_DEFAULTS, { $path: '/series/$index/marker/fill' }),
             ],
         },
         fillOpacity: {
