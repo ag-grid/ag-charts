@@ -218,6 +218,10 @@ export class DataModelResolvers<D extends object, K extends keyof D & string> {
         } else if (rangeLookup.isDirty) {
             rangeLookup.rebuild(values);
             rangeLookup.isDirty = false;
+            rangeLookup.hasAppends = false;
+        } else if (rangeLookup.hasAppends) {
+            rangeLookup.append(values);
+            rangeLookup.hasAppends = false;
         }
         return rangeLookup.rangeBetween(i0, i1, this.rangeBetweenBuffer);
     }

@@ -6,9 +6,14 @@ export class RangeLookup {
     private maxLevelSize: number;
     private buffer: Float64Array;
     private dataLength: number;
+    /** The length of the shortest column: an append never changes the leaves below it. */
+    private settledLength: number;
 
     /** When true, the lookup needs to be rebuilt before use */
     isDirty = false;
+
+    /** When true, rows were appended since the last build and {@link append} must run before use */
+    hasAppends = false;
 
     constructor(allValues: number[][]) {
         const dataLength = allValues.reduce((acc, v) => Math.max(acc, v.length), 0);
@@ -16,7 +21,12 @@ export class RangeLookup {
         this.maxLevelSize = maxLevelSize;
         this.buffer = buffer;
         this.dataLength = dataLength;
+        this.settledLength = RangeLookup.computeSettledLength(allValues);
         this.populateBuffer(allValues);
+    }
+
+    private static computeSettledLength(allValues: number[][]): number {
+        return allValues.reduce((acc, v) => Math.min(acc, v.length), Infinity);
     }
 
     private static computeMaxLevelSize(dataLength: number): number {
@@ -105,7 +115,90 @@ export class RangeLookup {
         }
 
         this.dataLength = dataLength;
+        this.settledLength = RangeLookup.computeSettledLength(allValues);
         this.populateBuffer(allValues);
+    }
+
+    /**
+     * Bring the tree up to date after rows were added at the end of the columns, with no other change - O(k + log n),
+     * where k is the number of rows from the end of the shortest column at the last build.
+     */
+    append(allValues: number[][]): void {
+        const dataLength = allValues.reduce((acc, v) => Math.max(acc, v.length), 0);
+        if (RangeLookup.computeMaxLevelSize(dataLength) !== this.maxLevelSize) {
+            this.rebuild(allValues);
+            return;
+        }
+
+        const from = this.settledLength;
+        this.dataLength = dataLength;
+        this.settledLength = RangeLookup.computeSettledLength(allValues);
+        this.extendLeaves(allValues, from);
+        this.refreshAncestors(from, dataLength);
+    }
+
+    /**
+     * Widens the leaves from `from` onwards to cover every column.
+     * Not shared with `populateBuffer`: a full rebuild was measurably slower when it called into these two.
+     */
+    private extendLeaves(allValues: number[][], from: number): void {
+        // OPTIMIZATION: performance over readability, as in `populateBuffer`.
+        const { maxLevelSize, buffer } = this;
+        const leafOffset = maxLevelSize - 1;
+
+        for (const values of allValues) {
+            const valuesLength = values.length;
+            for (let i = from; i < valuesLength; i += 1) {
+                const value = Number(values[i]);
+                // Skip NaN values (NaN !== NaN)
+                if (value !== value) continue;
+
+                const bufferOffset = (leafOffset + i) << 1; // * SPAN
+                const prevMin = buffer[bufferOffset];
+                const prevMax = buffer[bufferOffset + 1];
+
+                // NaN check: prevMin !== prevMin means prevMin is NaN
+                if (prevMin !== prevMin || value < prevMin) {
+                    buffer[bufferOffset] = value;
+                }
+                if (prevMax !== prevMax || value > prevMax) {
+                    buffer[bufferOffset + 1] = value;
+                }
+            }
+        }
+    }
+
+    /** Recomputes every ancestor of the leaves in [from, to) once, bottom-up. */
+    private refreshAncestors(from: number, to: number): void {
+        // OPTIMIZATION: performance over readability, as in `populateBuffer`.
+        const { maxLevelSize, buffer } = this;
+        let first = from;
+        let end = to;
+        // Each level halves in size; we compute parent from two children
+        for (let size = maxLevelSize >>> 1; size >= 1; size >>>= 1) {
+            const start = size - 1;
+            const childStart = (start + size) << 1; // First child's buffer offset
+            first >>>= 1;
+            end = (end + 1) >>> 1;
+            let nodeOffset = (start + first) << 1;
+            let leftOffset = childStart + (first << 2);
+
+            for (let i = first; i < end; i += 1) {
+                const rightOffset = leftOffset + 2; // SPAN
+
+                const aMin = buffer[leftOffset];
+                const bMin = buffer[rightOffset];
+                // bMin !== bMin means bMin is NaN (right child empty)
+                buffer[nodeOffset] = bMin !== bMin || aMin < bMin ? aMin : bMin;
+
+                const aMax = buffer[leftOffset + 1];
+                const bMax = buffer[rightOffset + 1];
+                buffer[nodeOffset + 1] = bMax !== bMax || aMax > bMax ? aMax : bMax;
+
+                nodeOffset += 2; // SPAN
+                leftOffset += 4; // 2 * SPAN (skip left and right child)
+            }
+        }
     }
 
     /**

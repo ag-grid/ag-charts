@@ -8,6 +8,7 @@ import {
     isPrependOnly,
     isRollingWindow,
     isUpdateOnly,
+    leavesOriginalRowsUntouched,
 } from '../../dataChangeDescription';
 import type { DataChangeDescriptionListener } from '../../dataChangeDescription';
 import {
@@ -149,7 +150,7 @@ export class IncrementalProcessor<D extends object, K extends keyof D & string> 
             this.generateDiffMetadata(processedData, scopeChanges, removedKeys);
         }
 
-        this.updateProcessedDataMetadata(processedData);
+        this.updateProcessedDataMetadata(processedData, scopeChanges);
 
         const end = performance.now();
         processedData.time = end - start;
@@ -868,7 +869,10 @@ export class IncrementalProcessor<D extends object, K extends keyof D & string> 
      * Updates metadata after array transformations.
      * Uses intelligent cache management based on change patterns.
      */
-    private updateProcessedDataMetadata(processedData: ProcessedData<D>): void {
+    private updateProcessedDataMetadata(
+        processedData: ProcessedData<D>,
+        scopeChanges: Map<ScopeId, DataChangeDescription>
+    ): void {
         let maxDataLength = 0;
         for (const dataSet of processedData.dataSources.values()) {
             maxDataLength = Math.max(maxDataLength, dataSet.data.length);
@@ -903,7 +907,7 @@ export class IncrementalProcessor<D extends object, K extends keyof D & string> 
         }
 
         // Intelligent cache invalidation based on change patterns
-        this.invalidateCachesForChanges(processedData);
+        this.invalidateCachesForChanges(processedData, scopeChanges);
     }
 
     /**
@@ -1074,20 +1078,31 @@ export class IncrementalProcessor<D extends object, K extends keyof D & string> 
      * Called AFTER recomputeDomains() to mark domain ranges as dirty for lazy rebuild.
      * Sort order invalidation is handled separately by invalidateSortOrdersForChanges().
      */
-    private invalidateCachesForChanges(processedData: ProcessedData<D>): void {
-        // Domain ranges are always invalidated for all change types
+    private invalidateCachesForChanges(
+        processedData: ProcessedData<D>,
+        scopeChanges: Map<ScopeId, DataChangeDescription>
+    ): void {
+        // Domain ranges are extended when rows were only added after the original ones, and invalidated otherwise.
+        // Each scope can have its own change, so all of them have to qualify. Grouped data always rebuilds.
         // Sort orders are handled by invalidateSortOrdersForChanges() before domain recomputation
-        this.markDomainRangesDirty(processedData[DOMAIN_RANGES]);
+        const appendedOnly =
+            processedData.type === 'ungrouped' &&
+            Array.from(scopeChanges.values()).every((changeDesc) => leavesOriginalRowsUntouched(changeDesc.indexMap));
+        this.markDomainRangesDirty(processedData[DOMAIN_RANGES], appendedOnly);
 
         // Note: We intentionally don't clear DOMAIN_BANDS here as they maintain state across updates
     }
 
     /**
-     * Marks all RangeLookup entries as dirty for lazy rebuild.
+     * Marks all RangeLookup entries for a lazy append, or as dirty for lazy rebuild.
      */
-    private markDomainRangesDirty(domainRanges: Map<string, RangeLookup>): void {
+    private markDomainRangesDirty(domainRanges: Map<string, RangeLookup>, appendedOnly: boolean): void {
         for (const rangeLookup of domainRanges.values()) {
-            rangeLookup.isDirty = true;
+            if (appendedOnly) {
+                rangeLookup.hasAppends = true;
+            } else {
+                rangeLookup.isDirty = true;
+            }
         }
     }
 
