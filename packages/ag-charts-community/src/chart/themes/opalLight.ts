@@ -13,7 +13,7 @@ import {
     OPAL_THEME_PARAMETERS,
     OPAL_THEME_TEMPLATE,
     mixHexColors,
-    withOpalPalette,
+    opalPalette,
 } from './opalThemeOverrides';
 
 const OPAL_LIGHT_BACKGROUND = '#fff';
@@ -45,9 +45,11 @@ const OPAL_LIGHT_STROKES = {
     RED: '#b81724',
 };
 
+const OPAL_LIGHT_PALETTE = opalPalette(OPAL_LIGHT_FILLS, OPAL_LIGHT_STROKES);
+
 export class OpalLight extends ChartTheme {
     constructor(options: AgChartTheme = {}, presetName?: string, moduleRegistry?: ModuleScope) {
-        super(withOpalPalette(options, OPAL_LIGHT_FILLS, OPAL_LIGHT_STROKES), presetName, moduleRegistry);
+        super({ ...options, palette: { ...OPAL_LIGHT_PALETTE, ...options.palette } }, presetName, moduleRegistry);
     }
 
     protected override getThemeTemplate(): WithThemeParams<AgThemeOverrides> {

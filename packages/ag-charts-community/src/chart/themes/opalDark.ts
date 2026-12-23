@@ -14,7 +14,7 @@ import {
     OPAL_THEME_PARAMETERS,
     OPAL_THEME_TEMPLATE,
     mixHexColors,
-    withOpalPalette,
+    opalPalette,
 } from './opalThemeOverrides';
 
 const OPAL_DARK_BACKGROUND = '#000';
@@ -46,9 +46,11 @@ const OPAL_DARK_STROKES = {
     PERIWINKLE: '#adbbfe',
 };
 
+const OPAL_DARK_PALETTE = opalPalette(OPAL_DARK_FILLS, OPAL_DARK_STROKES);
+
 export class OpalDark extends DarkTheme {
     constructor(options: AgChartTheme = {}, presetName?: string, moduleRegistry?: ModuleScope) {
-        super(withOpalPalette(options, OPAL_DARK_FILLS, OPAL_DARK_STROKES), presetName, moduleRegistry);
+        super({ ...options, palette: { ...OPAL_DARK_PALETTE, ...options.palette } }, presetName, moduleRegistry);
     }
 
     protected override getThemeTemplate(): WithThemeParams<AgThemeOverrides> {

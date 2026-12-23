@@ -13,7 +13,6 @@ import {
 import type {
     AgChartAllThemeParams,
     AgChartPrivateThemeParams,
-    AgChartTheme,
     AgChartThemePalette,
     AgLineDashName,
     AgMarkerShape,
@@ -75,16 +74,6 @@ const SOLID_FILL_OPACITY = 0.2;
 const OVERLAP_FILL_OPACITY = 0.6;
 const BACKGROUND_FILL_OPACITY = 0.45;
 
-/** Each series is a pattern in its stroke colour, tinted by its own fill colour in the background. */
-function opalPatternFills(
-    fills: Record<string, string>,
-    strokes: Record<string, string>
-): Array<string | AgPatternColor> {
-    return Object.keys(fills).map((key, index) =>
-        patternedFill(strokes[key], OPAL_PATTERNS[index % OPAL_PATTERNS.length], fills[key])
-    );
-}
-
 function patternedFill<C extends string | Operation>(color: C, pattern: AgPatternName, backgroundFill: C) {
     return {
         type: 'pattern' as const,
@@ -100,9 +89,12 @@ function patternedFill<C extends string | Operation>(color: C, pattern: AgPatter
     };
 }
 
-function opalPalette(fills: Record<string, string>, strokes: Record<string, string>): AgChartThemePalette {
+/** Each series is a pattern in its stroke colour, tinted by its own fill colour in the background. */
+export function opalPalette(fills: Record<string, string>, strokes: Record<string, string>): AgChartThemePalette {
     return {
-        fills: opalPatternFills(fills, strokes),
+        fills: Object.keys(fills).map((key, index) =>
+            patternedFill(strokes[key], OPAL_PATTERNS[index % OPAL_PATTERNS.length], fills[key])
+        ),
         markerShapes: OPAL_MARKER_SHAPES,
         lineDashes: OPAL_LINE_DASHES,
     };
@@ -465,15 +457,6 @@ export const OPAL_THEME_TEMPLATE: WithThemeParams<AgThemeOverrides> = {
         },
     },
 };
-
-/** Applies the Opal palette beneath the user's own. */
-export function withOpalPalette(
-    options: AgChartTheme,
-    fills: Record<string, string>,
-    strokes: Record<string, string>
-): AgChartTheme {
-    return { ...options, palette: { ...opalPalette(fills, strokes), ...options.palette } };
-}
 
 export function mixHexColors(color: string, towards: string, ratio: number) {
     return Color.mix(Color.fromHexString(color), Color.fromHexString(towards), ratio).toHexString();
