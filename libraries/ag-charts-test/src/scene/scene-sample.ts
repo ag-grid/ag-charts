@@ -300,7 +300,8 @@ export interface SceneNodeAccessor<N extends object> {
  * The shared scene walk. Reads the animatable properties of each shape node into a map keyed by a
  * stable, human-readable node path such as `series[0]/rect[B]` or `axis[left]/text[100]`. Keys are
  * assigned on first sight and pinned to the node identity `N` (via WeakMap), so a node keeps its key
- * across repeated samples even if its datum mutates; colliding names get a `#n` suffix.
+ * across repeated samples even if its datum mutates, except a marker, which is keyed by its current datum;
+ * colliding names get a `#n` suffix.
  *
  * The returned `sampleInto` carries the WeakMap, so a live sampler that reuses one instance across
  * frames keeps keys stable, while a single-shot capture uses a fresh instance per call.
@@ -341,6 +342,15 @@ export function createSceneWalk<N extends object>(
         if (key != null) return key;
         key = uniqueKey(baseKey);
         nodeKeys.set(node, key);
+        return key;
+    };
+
+    // A series may show another datum on the same marker after an update, so a marker is named for its current datum.
+    const markerKey = (sample: SceneGeometrySample, baseKey: string): string => {
+        let key = baseKey;
+        for (let n = 2; sample.has(key); n++) {
+            key = baseKey.replace(/\]$/, `#${n}]`);
+        }
         return key;
     };
 
@@ -391,7 +401,7 @@ export function createSceneWalk<N extends object>(
             } else if (geometry != null) {
                 const identity = datumKeyOf(accessor.datumId(node), state);
                 const baseKey = `${rootPath}/${geometry.label}[${identity ?? ''}]`;
-                const key = assignKey(node, baseKey);
+                const key = state.type === 'marker' ? markerKey(sample, baseKey) : assignKey(node, baseKey);
                 if (pathOutline && state.type === 'path' && 'width' in geometry.props) {
                     const { x, y, width, height } = geometry.props;
                     const { minX, minY, maxX, maxY } = polylineBounds(flattenPathPolylines(state.svgPath));
