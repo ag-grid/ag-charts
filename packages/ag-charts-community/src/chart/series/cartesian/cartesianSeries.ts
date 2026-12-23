@@ -180,6 +180,12 @@ export abstract class CartesianSeries<TTypes extends CartesianSeriesTypes> exten
         return false;
     }
 
+    /**
+     * Whether appended rows extend the lookup behind the zoomed y range, rather than rebuilding it.
+     * Some types trade a faster update for a slower deferred pass, so enable it per type once both have been timed.
+     */
+    protected readonly extendsRangeOnAppend: boolean = false;
+
     /** A value column the data model keeps a row for when non-finite, which then renders as a gap. */
     protected gapValueColumn(): unknown[] | undefined {
         return undefined;
@@ -1201,6 +1207,11 @@ export abstract class CartesianSeries<TTypes extends CartesianSeriesTypes> exten
         return start < end ? [start, end] : [end, start];
     }
 
+    private domainBetweenRows(axisKeys: string[], rowRange: [number, number]): [number, number] {
+        const { dataModel, processedData, extendsRangeOnAppend } = this;
+        return dataModel!.getDomainBetweenRange(this, axisKeys, rowRange, processedData!, extendsRangeOnAppend);
+    }
+
     protected domainForVisibleRange(
         _direction: ChartAxisDirection,
         axisKeys: string[],
@@ -1208,15 +1219,13 @@ export abstract class CartesianSeries<TTypes extends CartesianSeriesTypes> exten
         visibleRange: [any, any],
         indices?: number[]
     ): [AgNumericValue, AgNumericValue] {
-        const { processedData, dataModel } = this;
-
         const [r0, r1] = visibleRange;
         const crossAxisValues = this.keysOrValues(crossAxisKey);
 
         const sortOrder = this.sortOrder(crossAxisKey);
         if (sortOrder != null) {
             const crossAxisRange = this.visibleRangeIndices(crossAxisKey, visibleRange, indices, { sortOrder });
-            return dataModel!.getDomainBetweenRange(this, axisKeys, crossAxisRange, processedData!);
+            return this.domainBetweenRows(axisKeys, crossAxisRange);
         }
 
         const allAxisValues = axisKeys.map((axisKey) => this.keysOrValues(axisKey));
@@ -1263,7 +1272,7 @@ export abstract class CartesianSeries<TTypes extends CartesianSeriesTypes> exten
                 crossAxisRange,
                 (index) => crossAxisValues[index]
             );
-            return dataModel!.getDomainBetweenRange(this, axisKeys, crossRange, processedData!);
+            return this.domainBetweenRows(axisKeys, crossRange);
         }
 
         const allAxisValues = axisKeys.map((axisKey) => this.keysOrValues(axisKey));

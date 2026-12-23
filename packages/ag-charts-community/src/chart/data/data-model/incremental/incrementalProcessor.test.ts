@@ -754,12 +754,12 @@ describe('DataModel', () => {
         const yValue = (scope: string) => ({ ...scopedValue(scope, 'y'), idsMap: new Map([[scope, new Set(['y'])]]) });
 
         /** Reads the y range once before returning, as a zoomed chart does, so that later reads start from a built lookup. */
-        function processRows(rows: Row[]) {
+        function processRows(rows: Row[], extendOnAppend = true) {
             const dataModel = createDataModel({ props: [rangeKey('x'), yValue('test')] });
             const { dataSet, sources } = dataSetSources(rows);
             const processedData = dataModel.processData(sources)!;
             const yRange = (from: number, to: number) => [
-                ...dataModel.getDomainBetweenRange({ id: 'test' }, ['y'], [from, to], processedData),
+                ...dataModel.getDomainBetweenRange({ id: 'test' }, ['y'], [from, to], processedData, extendOnAppend),
             ];
             yRange(1, 2);
             return { dataSet, yRange, reprocess: () => dataModel.reprocessData(processedData, undefined, undefined) };
@@ -784,6 +784,15 @@ describe('DataModel', () => {
 
             expect(yRange(1, 6)).toEqual([20, 90]);
             expect(yRange(1, 5)).toEqual([20, 50]);
+        });
+
+        it('includes a row added at the end when the lookup is not extended', () => {
+            const { dataSet, yRange, reprocess } = processRows(rows, false);
+
+            dataSet.addTransaction({ add: [{ x: 6, y: 90 }] });
+            reprocess();
+
+            expect(yRange(1, 6)).toEqual([20, 90]);
         });
 
         it('includes rows added at the end by two updates', () => {
@@ -858,14 +867,16 @@ describe('DataModel', () => {
             ];
             const sources = dataSetsByScope({ first: rows, second: secondRows });
             const processedData = dataModel.processData(sources)!;
-            expect(dataModel.getDomainBetweenRange({ id: 'second' }, ['y'], [1, 3], processedData)).toEqual([2, 3]);
+            const secondRange = () =>
+                dataModel.getDomainBetweenRange({ id: 'second' }, ['y'], [1, 3], processedData, true);
+            expect(secondRange()).toEqual([2, 3]);
 
             sources.get('first')!.addTransaction({ add: [{ x: 6, y: 90 }] });
             secondRows[1].y = 200;
             sources.get('second')!.addTransaction({ update: [secondRows[1]] });
             dataModel.reprocessData(processedData, undefined, undefined);
 
-            expect(dataModel.getDomainBetweenRange({ id: 'second' }, ['y'], [1, 3], processedData)).toEqual([3, 200]);
+            expect(secondRange()).toEqual([3, 200]);
         });
     });
 
