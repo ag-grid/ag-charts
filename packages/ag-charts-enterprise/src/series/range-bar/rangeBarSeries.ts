@@ -659,6 +659,30 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
         scratch.crisp = ctx.crisp;
     }
 
+    /**
+     * Picks the row that stands for a bucket: its middle row or, when that row has missing values, its highest or
+     * lowest row. Returns -1 when none of them has both values.
+     */
+    private getBucketDatumIndex(
+        ctx: RangeBarSeriesNodeDatumContext,
+        bucketIndex: number,
+        midDatumIndex: number,
+        indexData: Uint32Array
+    ): number {
+        if (this.hasValues(ctx, midDatumIndex)) return midDatumIndex;
+
+        const aggIndex = bucketIndex * AGGREGATION_SPAN;
+        const yMaxIndex = indexData[aggIndex + AGGREGATION_INDEX_Y_MAX];
+        if (this.hasValues(ctx, yMaxIndex)) return yMaxIndex;
+
+        const yMinIndex = indexData[aggIndex + AGGREGATION_INDEX_Y_MIN];
+        return this.hasValues(ctx, yMinIndex) ? yMinIndex : -1;
+    }
+
+    private hasValues(ctx: RangeBarSeriesNodeDatumContext, datumIndex: number): boolean {
+        return isContinuous(ctx.yLowValues[datumIndex]) && isContinuous(ctx.yHighValues[datumIndex]);
+    }
+
     private prepareAggregatedNodeDatum(
         ctx: RangeBarSeriesNodeDatumContext,
         scratch: NodeDatumParams,
@@ -842,10 +866,13 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
             const midDatumIndex = midpointIndices[i];
             if (midDatumIndex === -1) continue;
 
-            const xValue = ctx.xValues[midDatumIndex];
+            const datumIndex = this.getBucketDatumIndex(ctx, i, midDatumIndex, indexData);
+            if (datumIndex === -1) continue;
+
+            const xValue = ctx.xValues[datumIndex];
             if (xValue === undefined && !this.options.allowNullKeys) continue;
 
-            this.prepareAggregatedNodeDatum(ctx, nodeDatumParamsScratch, midDatumIndex, i, indexData);
+            this.prepareAggregatedNodeDatum(ctx, nodeDatumParamsScratch, datumIndex, i, indexData);
             upsertNodeDatum(
                 ctx,
                 nodeDatumParamsScratch,
@@ -1821,7 +1848,10 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
             const midDatumIndex = filter.midpointIndices[bucketIndex];
             if (midDatumIndex === -1) return undefined;
 
-            this.prepareAggregatedNodeDatum(ctx, scratch, midDatumIndex, bucketIndex, filter.indexData);
+            const nodeDatumIndex = this.getBucketDatumIndex(ctx, bucketIndex, midDatumIndex, filter.indexData);
+            if (nodeDatumIndex === -1) return undefined;
+
+            this.prepareAggregatedNodeDatum(ctx, scratch, nodeDatumIndex, bucketIndex, filter.indexData);
 
             nodeDatum = this.createNodeDatum(ctx, scratch);
         }
