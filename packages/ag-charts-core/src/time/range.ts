@@ -206,7 +206,7 @@ export function intervalRangeEndpoints(
         offset,
     } = rangeData(interval, start, stop, params);
 
-    if (!(e1 > e0)) return undefined; // Also true when the step, hence e0/e1, is NaN.
+    if (Number.isNaN(e0) || Number.isNaN(e1) || e1 <= e0) return undefined;
 
     return [decode(e0, unit, step, utc, offset), decode(e1, unit, step, utc, offset)];
 }
