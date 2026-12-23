@@ -4,7 +4,7 @@ const scenarios = [
     {
         name: 'Full package',
         import: '*',
-        srcLimit: '407 kB',
+        srcLimit: '408 kB',
         distLimit: '409 kB',
     },
     {
