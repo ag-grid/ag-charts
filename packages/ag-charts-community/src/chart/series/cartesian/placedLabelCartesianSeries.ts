@@ -90,6 +90,7 @@ const DISABLED_LABEL_CONTEXT: MarkerLabelContext = {
     labelBoxed: false,
     labelTextMeasurer: { measureLines: () => ({ width: 0, height: 0 }) },
     labelFit: undefined,
+    labelInsideMarkerFit: undefined,
     labelFitOverflow: undefined,
     labelStyled: false,
     labelInsideOffset: undefined,
