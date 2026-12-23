@@ -3,6 +3,7 @@ import { describe, it } from 'vitest';
 import { type AgChartOptions, AgCharts } from 'ag-charts-community';
 import {
     canvasImage,
+    expectNonBlank,
     expectSamePixels,
     prepareTestOptions,
     setupMockCanvas,
@@ -68,6 +69,7 @@ describe('marker draw order after a data update', () => {
             updated.destroy();
             const fresh = await create(to);
 
+            expectNonBlank(updatedImage);
             expectSamePixels(updatedImage, canvasImage(fresh));
 
             fresh.destroy();
