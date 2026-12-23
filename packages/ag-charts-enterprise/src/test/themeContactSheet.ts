@@ -11,6 +11,7 @@ import {
 import {
     COMMUNITY_SERIES_FIXTURES,
     IMAGE_SNAPSHOT_DEFAULTS,
+    LABEL_CONTRAST_THRESHOLDS,
     chartImageData,
     composeContactSheet,
     differingContactSheetCells,
@@ -78,6 +79,15 @@ const THEMES_WITHOUT_SHEETS = {
     'ag-financial-dark': "the financial layout of ag-default-dark, outside the sheets' scope",
     'ag-opal-financial': 'the light variant of ag-opal-financial-dark, which has a sheet',
 } satisfies Record<Exclude<AgChartThemeName, SheetThemeName>, string>;
+
+const NO_CONTRAST_TARGET = 'not a theme that targets accessibility, so its labels are held to no contrast threshold';
+
+/** Why each other sheet theme has no label contrast check, so that a theme cannot lose the check unnoticed. */
+const SHEETS_WITHOUT_CONTRAST_CHECK = {
+    'ag-default': NO_CONTRAST_TARGET,
+    'ag-default-dark': NO_CONTRAST_TARGET,
+    'ag-opal-financial-dark': NO_CONTRAST_TARGET,
+} satisfies Record<Exclude<SheetThemeName, keyof typeof LABEL_CONTRAST_THRESHOLDS>, string>;
 
 // The data and series of the Opal docs example `opal-theme-series-types`, with labels on wherever the series has them.
 const QUARTERS = [
@@ -328,6 +338,14 @@ export function describeThemeContactSheet(
             const onBoth = SHEET_THEMES.filter((name) => name in THEMES_WITHOUT_SHEETS);
             expect(onBoth).toEqual([]);
             expect(classified.toSorted(byName)).toEqual(Object.keys(themes).toSorted(byName));
+        });
+
+        it('classifies every sheet theme as checked for label contrast or not', () => {
+            const classified = [
+                ...Object.keys(LABEL_CONTRAST_THRESHOLDS),
+                ...Object.keys(SHEETS_WITHOUT_CONTRAST_CHECK),
+            ];
+            expect(classified.toSorted(byName)).toEqual(SHEET_THEMES.toSorted(byName));
         });
 
         it('renders the real theme, not the test palette', () => {

@@ -1,7 +1,7 @@
 import { vi } from 'vitest';
 
 import { Color, Group, type Node, Text, Transformable } from 'ag-charts-core';
-import type { AgChartInstance } from 'ag-charts-types';
+import type { AgChartInstance, AgChartThemeName } from 'ag-charts-types';
 
 import { deproxy } from './utils';
 
@@ -15,7 +15,7 @@ export interface ContrastThreshold {
 export const LABEL_CONTRAST_THRESHOLDS = {
     'ag-opal': { normal: 4.5, large: 3 },
     'ag-opal-dark': { normal: 4.5, large: 3 },
-} satisfies Record<string, ContrastThreshold>;
+} satisfies Partial<Record<AgChartThemeName, ContrastThreshold>>;
 
 type LabelEnabler = (series: object) => object;
 

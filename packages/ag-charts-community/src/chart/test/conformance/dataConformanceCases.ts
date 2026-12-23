@@ -109,7 +109,13 @@ function numericKeysByOption(options: SeriesConformanceFixtureOptions): Map<stri
 
 function expectNoNonFiniteGeometry(chart: AgChartInstance) {
     const nonFinite: string[] = [];
-    for (const [node, props] of createSceneGeometrySampler(chart, { includeChrome: true })()) {
+    const sampleGeometry = createSceneGeometrySampler(chart, {
+        includeChrome: true,
+        onSvgPath: (node, svgPath) => {
+            if (/NaN|Infinity/.test(svgPath)) nonFinite.push(`${node}.svgPath=${svgPath.slice(0, 80)}`);
+        },
+    });
+    for (const [node, props] of sampleGeometry()) {
         for (const prop of Object.keys(props)) {
             const value = props[prop];
             // A `top@<i>` station has no crossing where a series draws a gap, which is how it drops a datum.
@@ -145,12 +151,12 @@ function seriesWithData(options: SeriesConformanceFixtureOptions) {
     });
 }
 
-/** `key=value` for each invalid value in a required key of a datum that a node was built from. */
-function keptInvalidValues(chart: AgChartInstance, fixture: SeriesConformanceFixture): string[] {
+/** `key=value` for each invalid value in a required key of the datums that `datumsOf` gives for each series. */
+function invalidValues(fixture: SeriesConformanceFixture, datumsOf: (index: number) => Datum[]): string[] {
     const [original] = datasetsOf(fixture.options)[0] ?? [];
     return seriesWithData(fixture.options).flatMap(({ index, keys }) => {
         const required = keys.filter(({ option }) => !mayKeepDatum(option)).map(({ key }) => key);
-        return nodeDatums(chart, index).flatMap((datum) =>
+        return datumsOf(index).flatMap((datum) =>
             required
                 .filter((key) => !isUsable(original, key, datum[key]))
                 .map((key) => `series ${index} ${key}=${String(datum[key])}`)
@@ -201,23 +207,10 @@ const KNOWN_DEFECTS: KnownDefect[] = [
         skipC15Update: true,
     },
     {
-        reference: 'AG-19818',
-        defect: 'a datum with any invalid value is kept',
-        seriesTypes: [
-            'cone-funnel',
-            'funnel',
-            'nightingale',
-            'radar-area',
-            'radar-line',
-            'radial-bar',
-            'radial-column',
-        ],
-        checks: ['kept'],
-    },
-    {
-        reference: 'AG-19818',
-        defect: 'a kept invalid datum is drawn with NaN geometry',
+        reference: 'untracked',
+        defect: 'a datum kept with an invalid value has NaN coordinates; AG-19818 accepts the gap but does not cover them',
         seriesTypes: ['cone-funnel', 'funnel', 'radar-line'],
+        rows: ['valueKey', 'radiusKey'],
         checks: ['finite'],
     },
     {
@@ -261,6 +254,13 @@ const KNOWN_DEFECTS: KnownDefect[] = [
         seriesTypes: ['waterfall'],
         rows: ['yKey'],
         checks: ['kept'],
+    },
+    {
+        reference: 'AG-19821',
+        defect: 'the connector of a datum with any invalid y has NaN coordinates',
+        seriesTypes: ['waterfall'],
+        rows: ['yKey'],
+        checks: ['finite'],
     },
     {
         reference: 'AG-19914',
@@ -316,6 +316,17 @@ const KNOWN_DEFECTS: KnownDefect[] = [
 
 // Fills follow each datum's index in the data, so the datums left keep their colours, unlike data without the dropped one.
 const FILLS_BY_DATUM_INDEX = new Set(['donut', 'pie', 'pyramid']);
+
+// Intended: these keep a datum with an invalid value and, like bar, line and area, log no warning for it.
+const KEEPS_INVALID_VALUES = new Set([
+    'cone-funnel',
+    'funnel',
+    'nightingale',
+    'radar-area',
+    'radar-line',
+    'radial-bar',
+    'radial-column',
+]);
 
 const defectsFor = ({ seriesType }: SeriesConformanceFixture, row?: string) =>
     KNOWN_DEFECTS.filter(
@@ -386,7 +397,7 @@ interface C14Row {
 }
 
 const C14_INVALID_DATUMS: FreshConformanceCase<C14Row> = {
-    name: 'C14 null, undefined and invalid datums warn once and are dropped',
+    name: 'C14 null, undefined and invalid datums warn once and are dropped, or are kept as intended',
     // Without a numeric value or position key (organization, map-line-background) no datum can be made invalid.
     applies: (fixture) =>
         hasDatasets(fixture) && (numericKeysByOption(fixture.options).size > 0 || positionKey(fixture) != null),
@@ -430,7 +441,10 @@ const C14_INVALID_DATUMS: FreshConformanceCase<C14Row> = {
                 .flatMap((defect) => defect.checks ?? [])
         );
         const chart = await create(options);
-        expectC14Warnings(takeWarningMessages(), id, warningIds, skipped);
+        const keepsInvalid = kind != null && KEEPS_INVALID_VALUES.has(fixture.seriesType);
+        const warnings = takeWarningMessages();
+        expectC14Warnings(warnings, id, warningIds, skipped);
+        if (keepsInvalid) expect(warnings, 'warnings for a value kept as intended').toEqual([]);
 
         if (WITHOUT_DATUM_NODE_DATA.has(fixture.seriesType)) {
             await expectSeriesNodesBetween(chart, fixture, valid, mayKeepDatum(id), create);
@@ -440,7 +454,12 @@ const C14_INVALID_DATUMS: FreshConformanceCase<C14Row> = {
                 0
             );
             if (!skipped.has('nodes')) expect(nodes, 'node datums').toBeGreaterThan(0);
-            if (!skipped.has('kept')) expect(keptInvalidValues(chart, fixture), 'datums kept with').toEqual([]);
+            if (!skipped.has('kept')) {
+                const kept = invalidValues(fixture, (index) => nodeDatums(chart, index));
+                const given = invalidValues(fixture, (index) => seriesWithData(options)[index].data);
+                if (keepsInvalid) expect(given, 'invalid values given').not.toEqual([]);
+                expect(kept, 'datums kept with').toEqual(keepsInvalid ? given : []);
+            }
             if (!skipped.has('dropped')) expect(droppedValidDatums(chart, options), 'valid datums dropped').toEqual([]);
         }
         if (!skipped.has('finite')) expectNoNonFiniteGeometry(chart);

@@ -89,3 +89,18 @@ describe('createSceneWalk with pathOutline', () => {
         expect(sampleRing(ring(3, 4), true)).not.toEqual(sampleRing(ring(2, 4), true));
     });
 });
+
+describe('createSceneWalk with onSvgPath', () => {
+    it('passes on the NaN coordinates the sampled geometry leaves out', () => {
+        const node = ring(2, 4);
+        if (node.state.type !== 'path') throw new Error('expected a path');
+        node.state.svgPath += ' M 0 0 L 5 NaN';
+        const paths: string[] = [];
+        const result: SceneGeometrySample = new Map();
+        createSceneWalk(accessor, { onSvgPath: (_, svgPath) => paths.push(svgPath) })(result, 'root', group([node]));
+
+        expect(paths).toEqual([node.state.svgPath]);
+        const [, geometry] = [...result].find(([key]) => key !== 'root')!;
+        expect(geometry.height).toBe(4);
+    });
+});
