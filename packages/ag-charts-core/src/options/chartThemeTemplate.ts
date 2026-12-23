@@ -56,7 +56,7 @@ const HAS_TRANSLUCENT_USER_OPTION: Operation = {
     ],
 };
 
-/** The highlight drawing mode for a theme whose own series fills are translucent, not only those the user makes so. */
+/** For a theme whose own series fills are translucent, which the default's `$isUserOption` checks do not see. */
 export const TRANSLUCENT_THEME_HIGHLIGHT_DRAWING_MODE: Operation = {
     $if: [{ $or: [HAS_TRANSLUCENT_USER_OPTION, someSeries(lessThan1('fillOpacity'))] }, 'overlay', 'cutout'],
 };

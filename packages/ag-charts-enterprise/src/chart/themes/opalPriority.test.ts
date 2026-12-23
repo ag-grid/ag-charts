@@ -17,7 +17,7 @@ const DATA = [
 type PresetType = 'price-volume' | 'quadrant';
 
 function createOptions(options: object, theme: AgChartTheme | AgChartThemeName, presetType?: PresetType) {
-    // The cast stays: `processedOptions` is typed from the `{}` overrides, which declare none of the options read here.
+    // `processedOptions` is typed from the `{}` overrides, which declare none of the options read here.
     return new _ModuleSupport.ChartOptions(
         { ...options, theme } as AgChartOptions,
         {} as AgChartOptions,

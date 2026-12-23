@@ -56,7 +56,6 @@ export function isPresetOverridesType(type: string): type is keyof AgPresetOverr
     return PRESET_OVERRIDES_TYPES[type as keyof AgPresetOverrides] === true;
 }
 
-/** `typeTheme` without the series keys that a preset treats as theme defaults (`removeThemeSeriesKeys`). */
 function withoutSeriesKeys<T extends { series?: object }>(typeTheme: T, keys: readonly string[]): T {
     return typeTheme.series == null ? typeTheme : { ...typeTheme, series: without(typeTheme.series, keys) };
 }
@@ -404,7 +403,6 @@ export class ChartTheme {
         }
     }
 
-    /** Gauge themes are read by the gauge preset rather than through `config`, so the theme's own go beneath the user's. */
     private applyPresetThemeTemplate(presets: Record<string, any>) {
         const themeTemplate: PlainObject = this.getThemeTemplate();
         for (const type of Object.keys(PRESET_OVERRIDES_TYPES)) {
@@ -444,7 +442,6 @@ export class ChartTheme {
             }
         };
 
-        // Lowest priority first: the series and module defaults, the theme's own values, then the preset's.
         const getThemeDefaults = (chartType: string, seriesType?: string): { series?: object; axes?: object } => {
             const defaults: { axes: object } = mergeDefaultsShallowOperations(
                 { axes: {} },
@@ -474,8 +471,6 @@ export class ChartTheme {
             for (const seriesType of seriesTypes) {
                 result[seriesType] = getThemeDefaults(chartType, seriesType);
 
-                // Remove these keys from the compiled theme to treat them as `undefined` in the preset theme with
-                // priority over the series theme.
                 if (presetModule?.removeThemeSeriesKeys) {
                     result[seriesType] = withoutSeriesKeys(result[seriesType], presetModule.removeThemeSeriesKeys);
                 }

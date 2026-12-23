@@ -36,7 +36,7 @@ const OPAL_MARKER_SHAPES: AgMarkerShape[] = [
     'hourglass',
 ];
 
-// Lets Line, Area, Range Area and Radar series be told apart without colour.
+// Lets Line and Radar Line series be told apart without colour.
 const OPAL_LINE_DASHES: AgLineDashName[] = [
     'solid',
     'dash',
@@ -115,7 +115,7 @@ const SOLID_MARKER = { fill: SAFE_FILL_OPERATION };
 const SCATTER_MARKER = { ...SOLID_MARKER, fillOpacity: SOLID_FILL_OPACITY, size: POINT_MARKER_SIZE };
 
 const OVERLAP_FILL = { fillOpacity: OVERLAP_FILL_OPACITY };
-// Dash patterns distinguish Line and Radar Line series; areas are told apart by their pattern fill instead.
+// Areas are told apart by their pattern fill, so they opt out of the palette's dashes.
 const SOLID_LINE_DASH = { lineDash: 'solid' as const };
 const HAS_COLOR_KEY: Operation = { $path: './colorKey' };
 
@@ -464,13 +464,12 @@ export function mixHexColors(color: string, towards: string, ratio: number) {
 
 const CONTROL_BORDER_WIDTH = 2;
 
-// Shared by light and dark so an annotation textbox's border stays visible against either background,
-// rather than falling back to the base theme's fixed, low-contrast light-mode border.
 export const OPAL_PRIVATE_THEME_PARAMETERS: WithThemeParams<AgChartPrivateThemeParams> = {
     annotationHandleColor: { $ref: 'backgroundColor' },
     annotationTextboxBackgroundColor: { $foregroundBackgroundMix: 0.1 },
+    // The default borders of the light and dark base themes are too faint against Opal's backgrounds.
     annotationTextboxBorderColor: SEPARATOR_PRIMARY,
-    // The base theme's default is a fixed blue; Opal text annotations use the theme's text colour.
+    // The light base theme's default is a fixed blue.
     annotationTextColor: { $ref: 'foregroundColor' },
     financialNavigatorHandleHeight: NAVIGATOR_HANDLE.height,
 };

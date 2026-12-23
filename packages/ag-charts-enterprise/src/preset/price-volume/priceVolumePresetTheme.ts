@@ -45,7 +45,6 @@ const background = {
     fillOpacity: { $ref: 'financialAnnotationShadingOpacity' },
 } as const;
 
-// The shading of the axes matches the annotations' backgrounds, which are denser than the default.
 const axes = {
     axisLabel: { color: { $ref: 'chartBackgroundColor' } },
     axisShading: { fillOpacity: background.fillOpacity },

@@ -1254,7 +1254,7 @@ function applyPaddingOperation(graph: OptionsGraphInterface, vertex: VertexInter
     const overrideOption =
         graph.dangerouslyGetThemeOverride(pathArray) ?? graph.dangerouslyGetThemeOverride(withoutIndices(pathArray));
 
-    // First added wins on an edge, so the theme's sides go in ahead of the default's.
+    // The theme's sides share the default's edge, where the first added wins, so they go in first.
     const themeValue =
         themeValueVertex == null ? undefined : expandPaddingValue(graph.resolveVertexValue(vertex, themeValueVertex));
     if (themeValue) {
@@ -1269,9 +1269,8 @@ function applyPaddingOperation(graph: OptionsGraphInterface, vertex: VertexInter
     const expandedOverrideOption = expandPaddingValue(overrideOption);
     const expandedUserOption = expandPaddingValue(userOption);
 
-    // Graft each source on its own edge rather than returning a merged value, so that every side resolves as its own
-    // vertex under normal edge priority. A conditional default re-parents its own side vertices onto this one, which
-    // a side grafted from a higher-priority source must still outrank.
+    // Each user source is grafted on its own edge, not merged, so that its sides still outrank those that a
+    // conditional default re-parents onto this vertex.
     graph.graftObject(vertex, expandedDefaultValue, undefined, DEFAULTS_EDGE);
     if (expandedOverrideOption) {
         graph.graftObject(vertex, expandedOverrideOption, undefined, OVERRIDES_EDGE);
@@ -1675,10 +1674,7 @@ function isValueObject(value: unknown): value is PlainObject {
     return isPlainObject(value) && operationKey(value) == null;
 }
 
-/**
- * Merges a theme's own values over the series and module defaults. A default that is an operation is replaced, unless
- * the operation declares how it takes the theme's value.
- */
+/** Merges a theme's own values over the series and module defaults, by each operation's `themeValue` rule. */
 export function mergeThemeValues(themeValues: PlainObject, defaults: PlainObject): PlainObject {
     const result = { ...defaults };
     for (const key of Object.keys(themeValues)) {
