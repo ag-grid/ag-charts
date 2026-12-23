@@ -69,13 +69,13 @@ describe('Behaviour every data-driven map series shares', () => {
     describe('default tooltip', () => {
         const data = [{ name: 'Avon', region: 'South West', lanes: 4, traffic: 120 }];
 
-        it('lists the label, size and colour of a map-line datum', async () => {
+        it.each(['map-line', 'map-marker'] as const)('lists the label, size and colour of a %s datum', async (type) => {
             const map = await createMap({
                 data,
-                topology: topologyOf(ROAD),
+                topology: topologyOf(type === 'map-line' ? ROAD : FIELD),
                 series: [
                     {
-                        type: 'map-line',
+                        type,
                         idKey: 'name',
                         labelKey: 'region',
                         labelName: 'Region',
@@ -107,26 +107,6 @@ describe('Behaviour every data-driven map series shares', () => {
 
             expect(await tooltipTextAtCentre(map)).toBe('Avon Region South West Traffic 120');
         });
-
-        it('lists the label, size and colour of a map-marker datum', async () => {
-            const map = await createMap({
-                data,
-                topology: topologyOf(FIELD),
-                series: [
-                    {
-                        type: 'map-marker',
-                        idKey: 'name',
-                        labelKey: 'region',
-                        labelName: 'Region',
-                        sizeKey: 'lanes',
-                        colorKey: 'traffic',
-                        colorName: 'Traffic',
-                    },
-                ],
-            });
-
-            expect(await tooltipTextAtCentre(map)).toBe('Avon Region South West lanes 4 Traffic 120');
-        });
     });
 
     describe('label itemStyler that disables labels while an item is highlighted', () => {
@@ -136,24 +116,11 @@ describe('Behaviour every data-driven map series shares', () => {
         });
         const visibleLabelTexts = (map: Chart) => getVisibleLabelNodes(map).map(({ text }) => text);
 
-        it('hides a map-line label on hover', async () => {
+        it.each(['map-line', 'map-marker'] as const)('hides a %s label on hover', async (type) => {
             const map = await createMap({
                 data,
-                topology: topologyOf(ROAD),
-                series: [{ type: 'map-line', idKey: 'name', labelKey: 'region', label: { itemStyler } }],
-            });
-            expect(visibleLabelTexts(map)).toEqual(['Bath']);
-
-            await hoverCentre(map);
-
-            expect(visibleLabelTexts(map)).toEqual([]);
-        });
-
-        it('hides a map-marker label on hover', async () => {
-            const map = await createMap({
-                data,
-                topology: topologyOf(FIELD),
-                series: [{ type: 'map-marker', idKey: 'name', labelKey: 'region', label: { itemStyler } }],
+                topology: topologyOf(type === 'map-line' ? ROAD : FIELD),
+                series: [{ type, idKey: 'name', labelKey: 'region', label: { itemStyler } }],
             });
             expect(visibleLabelTexts(map)).toEqual(['Bath']);
 
