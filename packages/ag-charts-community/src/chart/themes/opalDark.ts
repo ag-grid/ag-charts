@@ -1,15 +1,21 @@
-import { type ModuleScope, getSequentialColors } from 'ag-charts-core';
-import type { AgChartAllThemeParams, AgChartPrivateThemeParams, AgChartTheme, WithThemeParams } from 'ag-charts-types';
+import type { ModuleScope } from 'ag-charts-core';
+import type {
+    AgChartAllThemeParams,
+    AgChartPrivateThemeParams,
+    AgChartTheme,
+    AgThemeOverrides,
+    WithThemeParams,
+} from 'ag-charts-types';
 
 import type { ThemeParamDefaults } from './chartTheme';
 import { DarkTheme } from './darkTheme';
 import {
-    FIBONACCI_STROKES_DARK,
-    OPAL_NAVIGATOR_TRACK_FILL_OPACITY_DARK,
     OPAL_PRIVATE_THEME_PARAMETERS,
     OPAL_THEME_PARAMETERS,
+    OPAL_THEME_TEMPLATE,
     mixHexColors,
-    withOpalTheme,
+    opalDefaultColors,
+    opalPalette,
 } from './opalThemeOverrides';
 
 const OPAL_DARK_BACKGROUND = '#000';
@@ -41,56 +47,25 @@ const OPAL_DARK_STROKES = {
     PERIWINKLE: '#adbbfe',
 };
 
+const OPAL_DARK_PALETTE = opalPalette(OPAL_DARK_FILLS, OPAL_DARK_STROKES);
+
 export class OpalDark extends DarkTheme {
     constructor(options: AgChartTheme = {}, presetName?: string, moduleRegistry?: ModuleScope) {
-        super(
-            withOpalTheme(
-                options,
-                OPAL_DARK_FILLS,
-                OPAL_DARK_STROKES,
-                FIBONACCI_STROKES_DARK,
-                OPAL_NAVIGATOR_TRACK_FILL_OPACITY_DARK,
-                presetName,
-                moduleRegistry
-            ),
-            presetName,
-            moduleRegistry
-        );
+        super({ ...options, palette: { ...OPAL_DARK_PALETTE, ...options.palette } }, presetName, moduleRegistry);
+    }
+
+    protected override getThemeTemplate(): WithThemeParams<AgThemeOverrides> {
+        return OPAL_THEME_TEMPLATE;
     }
 
     override getDefaultColors() {
         return {
             ...super.getDefaultColors(),
-            fills: OPAL_DARK_FILLS,
-            fillsFallback: Object.values(OPAL_DARK_FILLS),
-            strokes: OPAL_DARK_STROKES,
-            sequentialColors: getSequentialColors(OPAL_DARK_FILLS),
+            ...opalDefaultColors(OPAL_DARK_FILLS, OPAL_DARK_STROKES, OPAL_DARK_BACKGROUND),
             colorScaleFills: [
                 mixHexColors(OPAL_DARK_FILLS.BLUE, OPAL_DARK_BACKGROUND, 0.6),
                 mixHexColors(OPAL_DARK_FILLS.ORANGE, OPAL_DARK_FOREGROUND, 0.4),
             ],
-            secondDivergingColors: [
-                mixHexColors(OPAL_DARK_FILLS.YELLOW, OPAL_DARK_BACKGROUND, 0.4),
-                OPAL_DARK_FILLS.BLUE,
-            ],
-            secondSequentialColors: [
-                OPAL_DARK_FILLS.BLUE,
-                mixHexColors(OPAL_DARK_FILLS.BLUE, OPAL_DARK_BACKGROUND, 0.1),
-                mixHexColors(OPAL_DARK_FILLS.BLUE, OPAL_DARK_BACKGROUND, 0.2),
-                mixHexColors(OPAL_DARK_FILLS.BLUE, OPAL_DARK_BACKGROUND, 0.3),
-                mixHexColors(OPAL_DARK_FILLS.BLUE, OPAL_DARK_BACKGROUND, 0.4),
-                mixHexColors(OPAL_DARK_FILLS.BLUE, OPAL_DARK_BACKGROUND, 0.5),
-                mixHexColors(OPAL_DARK_FILLS.BLUE, OPAL_DARK_BACKGROUND, 0.6),
-                mixHexColors(OPAL_DARK_FILLS.BLUE, OPAL_DARK_BACKGROUND, 0.7),
-                mixHexColors(OPAL_DARK_FILLS.BLUE, OPAL_DARK_BACKGROUND, 0.8),
-                mixHexColors(OPAL_DARK_FILLS.BLUE, OPAL_DARK_BACKGROUND, 0.9),
-            ],
-            up: { fill: OPAL_DARK_FILLS.BLUE, stroke: OPAL_DARK_STROKES.BLUE },
-            down: { fill: OPAL_DARK_FILLS.RED, stroke: OPAL_DARK_STROKES.RED },
-            neutral: { fill: OPAL_DARK_FILLS.GRAY, stroke: OPAL_DARK_STROKES.GRAY },
-            altUp: { fill: OPAL_DARK_FILLS.BLUE, stroke: OPAL_DARK_STROKES.BLUE },
-            altDown: { fill: OPAL_DARK_FILLS.RED, stroke: OPAL_DARK_STROKES.RED },
-            altNeutral: { fill: OPAL_DARK_FILLS.GRAY, stroke: OPAL_DARK_STROKES.GRAY },
         };
     }
 

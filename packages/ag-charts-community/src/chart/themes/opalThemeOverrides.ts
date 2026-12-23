@@ -1,21 +1,19 @@
 import {
-    CARTESIAN_AXIS_TYPE,
     Color,
+    type CrossLinesAxisType,
     FILL_GRADIENT_LINEAR_KEYED_DEFAULTS,
     FILL_IMAGE_DEFAULTS,
     FILL_PATTERN_KEYED_DEFAULTS,
     GLOW_THEME_DEFAULTS,
-    type ModuleScope,
-    POLAR_AXIS_TYPE,
     SAFE_FILL_OPERATION,
+    TRANSLUCENT_THEME_HIGHLIGHT_DRAWING_MODE,
     fillSolidDefaults,
-    mergeDefaultsShallowOperations,
+    getSequentialColors,
     safeFillOperation,
 } from 'ag-charts-core';
 import type {
     AgChartAllThemeParams,
     AgChartPrivateThemeParams,
-    AgChartTheme,
     AgChartThemePalette,
     AgLineDashName,
     AgMarkerShape,
@@ -25,8 +23,6 @@ import type {
     Operation,
     WithThemeParams,
 } from 'ag-charts-types';
-
-import { withoutPresetThemeSeriesKeys } from './chartTheme';
 
 const OPAL_MARKER_SHAPES: AgMarkerShape[] = [
     'circle',
@@ -41,7 +37,7 @@ const OPAL_MARKER_SHAPES: AgMarkerShape[] = [
     'hourglass',
 ];
 
-// Lets Line, Area, Range Area and Radar series be told apart without colour.
+// Lets Line and Radar Line series be told apart without colour.
 const OPAL_LINE_DASHES: AgLineDashName[] = [
     'solid',
     'dash',
@@ -79,16 +75,6 @@ const SOLID_FILL_OPACITY = 0.2;
 const OVERLAP_FILL_OPACITY = 0.6;
 const BACKGROUND_FILL_OPACITY = 0.45;
 
-/** Each series is a pattern in its stroke colour, tinted by its own fill colour in the background. */
-function opalPatternFills(
-    fills: Record<string, string>,
-    strokes: Record<string, string>
-): Array<string | AgPatternColor> {
-    return Object.keys(fills).map((key, index) =>
-        patternedFill(strokes[key], OPAL_PATTERNS[index % OPAL_PATTERNS.length], fills[key])
-    );
-}
-
 function patternedFill<C extends string | Operation>(color: C, pattern: AgPatternName, backgroundFill: C) {
     return {
         type: 'pattern' as const,
@@ -104,9 +90,12 @@ function patternedFill<C extends string | Operation>(color: C, pattern: AgPatter
     };
 }
 
-function opalPalette(fills: Record<string, string>, strokes: Record<string, string>): AgChartThemePalette {
+/** Each series is a pattern in its stroke colour, tinted by its own fill colour in the background. */
+export function opalPalette(fills: Record<string, string>, strokes: Record<string, string>): AgChartThemePalette {
     return {
-        fills: opalPatternFills(fills, strokes),
+        fills: Object.keys(fills).map((key, index) =>
+            patternedFill(strokes[key], OPAL_PATTERNS[index % OPAL_PATTERNS.length], fills[key])
+        ),
         markerShapes: OPAL_MARKER_SHAPES,
         lineDashes: OPAL_LINE_DASHES,
     };
@@ -127,14 +116,13 @@ const SOLID_MARKER = { fill: SAFE_FILL_OPERATION };
 const SCATTER_MARKER = { ...SOLID_MARKER, fillOpacity: SOLID_FILL_OPACITY, size: POINT_MARKER_SIZE };
 
 const OVERLAP_FILL = { fillOpacity: OVERLAP_FILL_OPACITY };
-// Dash patterns distinguish Line and Radar Line series; areas are told apart by their pattern fill instead.
+// Areas are told apart by their pattern fill, so they opt out of the palette's dashes.
 const SOLID_LINE_DASH = { lineDash: 'solid' as const };
 const HAS_COLOR_KEY: Operation = { $path: './colorKey' };
 
 // A colour scale fills each marker by value at full opacity, so a tint would misrepresent it.
 const MAP_MARKER_FILL_OPACITY: Operation = { $if: [HAS_COLOR_KEY, 1, SOLID_FILL_OPACITY] };
 const MAP_MARKER = {
-    ...SOLID_MARKER,
     fill: safeFillOperation('$mapPalette'),
     fillOpacity: MAP_MARKER_FILL_OPACITY,
     size: POINT_MARKER_SIZE,
@@ -160,6 +148,8 @@ const NAVIGATOR_HANDLE = { width: CONTROL_TARGET_SIZE, height: CONTROL_TARGET_SI
 // Outlines each filled shape in its series colour, which meets 3:1 against the background.
 const STROKE = { strokeWidth: 1 };
 
+const AREA_LEGEND = { item: { showSeriesStroke: false, marker: STROKE } };
+
 // Matches the stroke width Opal uses elsewhere (line, ohlc, candlestick, gauges).
 const ERROR_BAR = { strokeWidth: 2 };
 
@@ -167,6 +157,12 @@ const BACKGROUND_STROKE: Operation = { $ref: 'chartBackgroundColor' };
 const SEPARATOR_PRIMARY: Operation = { $foregroundBackgroundMix: 0.8 };
 const SEPARATOR_SECONDARY: Operation = { $foregroundBackgroundMix: 0.5 };
 const SEPARATOR_TERTIARY: Operation = { $foregroundBackgroundMix: 0.2 };
+
+const GAUGE = {
+    bar: { strokeWidth: 2, stroke: SEPARATOR_PRIMARY },
+    scale: { fill: { $foregroundBackgroundMix: 0.1 }, stroke: SEPARATOR_SECONDARY, ...STROKE },
+    targets: { size: TARGET_MARKER_SIZE },
+};
 
 // Nightingale strokes in the background colour by default, which leaves no outline against it.
 const NIGHTINGALE_STROKE = { ...STROKE, stroke: { $palette: 'stroke' } satisfies Operation };
@@ -202,7 +198,7 @@ function waterfallPatternFill(key: 'altUp' | 'altDown', index: number, pattern: 
 }
 
 // The original fib rainbow hues, darkened just enough to meet 4.5:1 against a white background.
-export const FIBONACCI_STROKES_LIGHT = [
+const FIBONACCI_STROKES_LIGHT = [
     '#747580',
     '#de3330',
     '#ac6509',
@@ -217,7 +213,7 @@ export const FIBONACCI_STROKES_LIGHT = [
 ];
 
 // The original fib rainbow hues, lightened just enough to meet 4.5:1 against a black background.
-export const FIBONACCI_STROKES_DARK = [
+const FIBONACCI_STROKES_DARK = [
     '#797b86',
     '#e24c4a',
     '#f49d2d',
@@ -231,289 +227,281 @@ export const FIBONACCI_STROKES_DARK = [
     '#d93e64',
 ];
 
-export const OPAL_NAVIGATOR_TRACK_FILL_OPACITY_LIGHT = 0.1;
-export const OPAL_NAVIGATOR_TRACK_FILL_OPACITY_DARK = 0.2;
+const FIBONACCI_STROKES: Operation = {
+    $lightDark: [{ $shallowSimple: FIBONACCI_STROKES_LIGHT }, { $shallowSimple: FIBONACCI_STROKES_DARK }],
+};
 
 // Squares off every axis label and cross-line label box, matching `borderRadius`.
-function opalAxisCornerRadii() {
-    const crossLineRadii = { label: CORNER_RADIUS, crossLines: { label: CORNER_RADIUS } };
-    const cartesian = Object.fromEntries(Object.values(CARTESIAN_AXIS_TYPE).map((type) => [type, crossLineRadii]));
-    const polar = Object.fromEntries(Object.values(POLAR_AXIS_TYPE).map((type) => [type, crossLineRadii]));
-    return { ...cartesian, ...polar };
-}
+const AXIS_CORNER_RADII = { label: CORNER_RADIUS, crossLines: { label: CORNER_RADIUS } };
+const AXES_CORNER_RADII = {
+    number: AXIS_CORNER_RADII,
+    'inset-number': AXIS_CORNER_RADII,
+    log: AXIS_CORNER_RADII,
+    category: AXIS_CORNER_RADII,
+    'grouped-category': AXIS_CORNER_RADII,
+    time: AXIS_CORNER_RADII,
+    'ordinal-time': AXIS_CORNER_RADII,
+    'unit-time': AXIS_CORNER_RADII,
+    'angle-category': AXIS_CORNER_RADII,
+    'angle-number': AXIS_CORNER_RADII,
+    'radius-category': AXIS_CORNER_RADII,
+    'radius-number': AXIS_CORNER_RADII,
+} satisfies Record<CrossLinesAxisType, typeof AXIS_CORNER_RADII>;
 
-function opalThemeOverrides(
-    fibonacciStrokes: string[],
-    navigatorTrackFillOpacity: number
-): WithThemeParams<AgThemeOverrides> {
-    return {
-        common: {
-            legend: {
-                pagination: {
-                    marker: { size: CONTROL_TARGET_SIZE },
-                    inactiveStyle: {
-                        fill: { $ref: 'buttonDisabledTextColor' },
-                        stroke: { $ref: 'buttonDisabledTextColor' },
-                    },
+export const OPAL_THEME_TEMPLATE: WithThemeParams<AgThemeOverrides> = {
+    common: {
+        highlight: { drawingMode: TRANSLUCENT_THEME_HIGHLIGHT_DRAWING_MODE },
+        legend: {
+            pagination: {
+                marker: { size: CONTROL_TARGET_SIZE },
+                inactiveStyle: {
+                    fill: { $ref: 'buttonDisabledTextColor' },
+                    stroke: { $ref: 'buttonDisabledTextColor' },
                 },
             },
-            navigator: {
-                minHandle: NAVIGATOR_HANDLE,
-                maxHandle: NAVIGATOR_HANDLE,
-                track: { fillOpacity: navigatorTrackFillOpacity },
+        },
+        navigator: {
+            minHandle: NAVIGATOR_HANDLE,
+            maxHandle: NAVIGATOR_HANDLE,
+            track: { fillOpacity: { $lightDark: [0.1, 0.2] } },
+        },
+        scrollbar: { thumb: { minSize: CONTROL_TARGET_SIZE } },
+        zoom: { buttons: { visible: 'always', buttonSize: CONTROL_TARGET_SIZE } },
+        ranges: { buttonSize: CONTROL_TARGET_SIZE },
+        chartToolbar: { buttonSize: TOOLBAR_BUTTON_SIZE },
+        title: CORNER_RADIUS,
+        subtitle: CORNER_RADIUS,
+        footnote: CORNER_RADIUS,
+        seriesArea: CORNER_RADIUS,
+        axes: AXES_CORNER_RADII,
+        annotations: {
+            // The chart and annotations toolbars share one widget but size each section independently.
+            toolbar: { buttonSize: TOOLBAR_BUTTON_SIZE },
+            optionsToolbar: { showActionButtons: true },
+            line: { axisLabel: CORNER_RADIUS },
+            'horizontal-line': { axisLabel: CORNER_RADIUS },
+            'vertical-line': { axisLabel: CORNER_RADIUS },
+            'disjoint-channel': { axisLabel: CORNER_RADIUS },
+            'parallel-channel': { axisLabel: CORNER_RADIUS },
+            'fibonacci-retracement': { axisLabel: CORNER_RADIUS, strokes: FIBONACCI_STROKES },
+            'fibonacci-retracement-trend-based': {
+                axisLabel: CORNER_RADIUS,
+                strokes: FIBONACCI_STROKES,
             },
-            scrollbar: { thumb: { minSize: CONTROL_TARGET_SIZE } },
-            zoom: { buttons: { visible: 'always', buttonSize: CONTROL_TARGET_SIZE } },
-            ranges: { buttonSize: CONTROL_TARGET_SIZE },
-            chartToolbar: { buttonSize: TOOLBAR_BUTTON_SIZE },
-            title: CORNER_RADIUS,
-            subtitle: CORNER_RADIUS,
-            footnote: CORNER_RADIUS,
-            seriesArea: CORNER_RADIUS,
-            axes: opalAxisCornerRadii(),
-            annotations: {
-                // The chart and annotations toolbars share one widget but size each section independently.
-                toolbar: { buttonSize: TOOLBAR_BUTTON_SIZE },
-                optionsToolbar: { showActionButtons: true },
-                line: { axisLabel: CORNER_RADIUS },
-                'horizontal-line': { axisLabel: CORNER_RADIUS },
-                'vertical-line': { axisLabel: CORNER_RADIUS },
-                'disjoint-channel': { axisLabel: CORNER_RADIUS },
-                'parallel-channel': { axisLabel: CORNER_RADIUS },
-                'fibonacci-retracement': { axisLabel: CORNER_RADIUS, strokes: fibonacciStrokes },
-                'fibonacci-retracement-trend-based': {
-                    axisLabel: CORNER_RADIUS,
-                    strokes: fibonacciStrokes,
-                },
-                callout: { axisLabel: CORNER_RADIUS },
-                comment: { axisLabel: CORNER_RADIUS },
-                note: { axisLabel: CORNER_RADIUS },
-                text: { axisLabel: CORNER_RADIUS },
-                arrow: { axisLabel: CORNER_RADIUS },
-                'arrow-up': { axisLabel: CORNER_RADIUS },
-                'arrow-down': { axisLabel: CORNER_RADIUS },
-                'date-range': { axisLabel: CORNER_RADIUS },
-                'price-range': { axisLabel: CORNER_RADIUS },
-                'date-price-range': { axisLabel: CORNER_RADIUS },
-                'quick-date-price-range': {
-                    axisLabel: CORNER_RADIUS,
-                    down: {
-                        stroke: { $palette: 'down.stroke' },
+            callout: { axisLabel: CORNER_RADIUS },
+            comment: { axisLabel: CORNER_RADIUS },
+            note: { axisLabel: CORNER_RADIUS },
+            text: { axisLabel: CORNER_RADIUS },
+            arrow: { axisLabel: CORNER_RADIUS },
+            'arrow-up': { axisLabel: CORNER_RADIUS },
+            'arrow-down': { axisLabel: CORNER_RADIUS },
+            'date-range': { axisLabel: CORNER_RADIUS },
+            'price-range': { axisLabel: CORNER_RADIUS },
+            'date-price-range': { axisLabel: CORNER_RADIUS },
+            'quick-date-price-range': {
+                axisLabel: CORNER_RADIUS,
+                down: {
+                    stroke: { $palette: 'down.stroke' },
+                    fill: { $palette: 'down.fill' },
+                    handle: { stroke: { $palette: 'down.stroke' } },
+                    statistics: {
                         fill: { $palette: 'down.fill' },
-                        handle: { stroke: { $palette: 'down.stroke' } },
-                        statistics: {
-                            fill: { $palette: 'down.fill' },
-                            color: { $ref: 'chartBackgroundColor' },
-                        },
+                        color: { $ref: 'chartBackgroundColor' },
                     },
                 },
             },
         },
-        line: {
-            series: { marker: { ...SOLID_MARKER, size: LINE_MARKER_SIZE }, strokeWidth: 2, errorBar: ERROR_BAR },
-            legend: { item: { line: { length: 48 } } },
-        },
-        area: {
-            series: {
-                ...STROKE,
-                ...OVERLAP_FILL,
-                ...SOLID_LINE_DASH,
-                marker: {
-                    ...SOLID_MARKER,
-                    size: LINE_MARKER_SIZE,
-                    shape: areaLegendMarkerShape({ $path: './enabled' }),
-                },
-            },
-            legend: { item: { showSeriesStroke: false, marker: { ...STROKE } } },
-        },
-        scatter: { series: { ...SCATTER_MARKER, errorBar: ERROR_BAR } },
-        bubble: { series: { ...OVERLAP_FILL, minSize: POINT_MARKER_SIZE } },
-        'range-area': {
-            series: { ...OVERLAP_FILL, marker: RANGE_AREA_MARKER, ...STROKE, ...SOLID_LINE_DASH },
-            legend: { item: { showSeriesStroke: false, marker: { ...STROKE } } },
-        },
-        'radar-line': { series: { marker: { ...SOLID_MARKER, size: LINE_MARKER_SIZE } } },
-        'radar-area': {
-            series: { ...OVERLAP_FILL, marker: RADAR_AREA_MARKER, ...STROKE, ...SOLID_LINE_DASH },
-            legend: { item: { showSeriesStroke: false, marker: { ...STROKE } } },
-        },
-        bar: { series: { ...STROKE, errorBar: { ...ERROR_BAR, cap: { lengthRatio: 0.4 } } } },
-        'range-bar': { series: STROKE },
-        waterfall: {
-            series: {
-                item: {
-                    positive: { ...STROKE, fill: waterfallPatternFill('altUp', 0, 'forward-slanted-lines') },
-                    negative: { ...STROKE, fill: waterfallPatternFill('altDown', 1, 'backward-slanted-lines') },
-                    total: { ...STROKE, fillOpacity: BACKGROUND_FILL_OPACITY },
-                },
-                line: { strokeWidth: 1 },
+    },
+    line: {
+        series: { marker: { ...SOLID_MARKER, size: LINE_MARKER_SIZE }, strokeWidth: 2, errorBar: ERROR_BAR },
+        legend: { item: { line: { length: 48 } } },
+    },
+    area: {
+        series: {
+            ...STROKE,
+            ...OVERLAP_FILL,
+            ...SOLID_LINE_DASH,
+            marker: {
+                ...SOLID_MARKER,
+                size: LINE_MARKER_SIZE,
+                shape: areaLegendMarkerShape({ $path: './enabled' }),
             },
         },
-        heatmap: {
-            series: {
-                ...STROKE,
-                stroke: BACKGROUND_STROKE,
-                // Lower than other inside labels, to keep more of the cell colour visible.
-                label: { ...SERIES_LABEL_INSIDE_FILL, fillOpacity: 6 / 7 },
+        legend: AREA_LEGEND,
+    },
+    scatter: { series: { ...SCATTER_MARKER, errorBar: ERROR_BAR } },
+    bubble: { series: { ...OVERLAP_FILL, minSize: POINT_MARKER_SIZE } },
+    'range-area': {
+        series: { ...OVERLAP_FILL, marker: RANGE_AREA_MARKER, ...STROKE, ...SOLID_LINE_DASH },
+        legend: AREA_LEGEND,
+    },
+    'radar-line': { series: { marker: { ...SOLID_MARKER, size: LINE_MARKER_SIZE } } },
+    'radar-area': {
+        series: { ...OVERLAP_FILL, marker: RADAR_AREA_MARKER, ...STROKE, ...SOLID_LINE_DASH },
+        legend: AREA_LEGEND,
+    },
+    bar: { series: { ...STROKE, errorBar: { ...ERROR_BAR, cap: { lengthRatio: 0.4 } } } },
+    'range-bar': { series: STROKE },
+    waterfall: {
+        series: {
+            item: {
+                positive: { ...STROKE, fill: waterfallPatternFill('altUp', 0, 'forward-slanted-lines') },
+                negative: { ...STROKE, fill: waterfallPatternFill('altDown', 1, 'backward-slanted-lines') },
+                total: { ...STROKE, fillOpacity: BACKGROUND_FILL_OPACITY },
             },
-            axes: {
-                category: { line: { enabled: false } },
-                'grouped-category': { line: { enabled: false } },
-            },
+            line: { strokeWidth: 1 },
         },
-        nightingale: { series: NIGHTINGALE_STROKE },
-        'map-shape': {
-            series: {
-                ...MAP_SERIES_STROKE,
+    },
+    heatmap: {
+        series: {
+            ...STROKE,
+            stroke: BACKGROUND_STROKE,
+            // Lower than other inside labels, to keep more of the cell colour visible.
+            label: { ...SERIES_LABEL_INSIDE_FILL, fillOpacity: 6 / 7 },
+        },
+        axes: {
+            category: { line: { enabled: false } },
+            'grouped-category': { line: { enabled: false } },
+        },
+    },
+    nightingale: { series: NIGHTINGALE_STROKE },
+    'map-shape': {
+        series: {
+            ...MAP_SERIES_STROKE,
+            label: SERIES_LABEL_INSIDE_FILL,
+        },
+    },
+    'map-marker': { series: MAP_MARKER },
+    pie: { series: STROKE },
+    donut: { series: STROKE },
+    'radial-bar': { series: STROKE },
+    'radial-column': { series: STROKE },
+    treemap: {
+        series: {
+            tile: {
                 label: SERIES_LABEL_INSIDE_FILL,
+                secondaryLabel: SERIES_LABEL_INSIDE_FILL,
+                ...STROKE,
             },
         },
-        'map-marker': { series: MAP_MARKER },
-        pie: { series: STROKE },
-        donut: { series: STROKE },
-        'radial-bar': { series: STROKE },
-        'radial-column': { series: STROKE },
-        treemap: {
-            series: {
-                tile: {
-                    label: SERIES_LABEL_INSIDE_FILL,
-                    secondaryLabel: SERIES_LABEL_INSIDE_FILL,
-                    ...STROKE,
-                },
+    },
+    sunburst: { series: { ...STROKE, label: SERIES_LABEL_INSIDE_FILL, secondaryLabel: SERIES_LABEL_INSIDE_FILL } },
+    sankey: { series: { node: STROKE, link: STROKE } },
+    chord: { series: { node: STROKE, link: STROKE } },
+    funnel: { series: STROKE },
+    'cone-funnel': {
+        series: {
+            strokeWidth: 2,
+            strokes: [{ $ref: 'chartBackgroundColor' }],
+            highlight: {
+                highlightedItem: { strokeWidth: 2, stroke: { $ref: 'foregroundColor' } },
             },
         },
-        sunburst: { series: { ...STROKE, label: SERIES_LABEL_INSIDE_FILL, secondaryLabel: SERIES_LABEL_INSIDE_FILL } },
-        sankey: { series: { node: STROKE, link: STROKE } },
-        chord: { series: { node: STROKE, link: STROKE } },
-        funnel: { series: STROKE },
-        'cone-funnel': {
-            series: {
-                strokeWidth: 2,
-                strokes: [{ $ref: 'chartBackgroundColor' }],
-                highlight: {
-                    highlightedItem: { strokeWidth: 2, stroke: { $ref: 'foregroundColor' } },
-                },
+    },
+    pyramid: { series: STROKE },
+    'radial-gauge': GAUGE,
+    'linear-gauge': GAUGE,
+    hlc: {
+        series: {
+            marker: { size: LINE_MARKER_SIZE },
+            item: {
+                close: { lineDash: 'dot' },
             },
         },
-        pyramid: { series: STROKE },
-        'radial-gauge': {
-            bar: { strokeWidth: 2, stroke: SEPARATOR_PRIMARY },
-            scale: { fill: { $foregroundBackgroundMix: 0.1 }, stroke: SEPARATOR_SECONDARY, ...STROKE },
-            targets: { size: TARGET_MARKER_SIZE },
-        },
-        'linear-gauge': {
-            bar: { strokeWidth: 2, stroke: SEPARATOR_PRIMARY },
-            scale: { fill: { $foregroundBackgroundMix: 0.1 }, stroke: SEPARATOR_SECONDARY, ...STROKE },
-            targets: { size: TARGET_MARKER_SIZE },
-        },
-        hlc: {
-            series: {
-                marker: { size: LINE_MARKER_SIZE },
-                item: {
-                    close: { lineDash: 'dot' },
-                },
+    },
+    ohlc: { series: { item: { up: { strokeWidth: 2 }, down: { strokeWidth: 2 } } } },
+    candlestick: {
+        series: {
+            item: {
+                up: { strokeWidth: 2 },
+                down: { strokeWidth: 2, fillOpacity: SOLID_FILL_OPACITY },
             },
         },
-        ohlc: { series: { item: { up: { strokeWidth: 2 }, down: { strokeWidth: 2 } } } },
-        candlestick: {
-            series: {
-                item: {
-                    up: { strokeWidth: 2 },
-                    down: { strokeWidth: 2, fillOpacity: SOLID_FILL_OPACITY },
+    },
+    organization: {
+        series: {
+            node: {
+                ...CORNER_RADIUS,
+                stroke: SEPARATOR_PRIMARY,
+                // Uniform: `getDirectionalPadding` already grows whichever edge the expander sits on.
+                padding: 12,
+                title: {
+                    fontSize: { $rem: (FONT_SIZE + 4) / FONT_SIZE },
                 },
-            },
-        },
-        organization: {
-            series: {
-                node: {
-                    ...CORNER_RADIUS,
-                    stroke: SEPARATOR_PRIMARY,
-                    // Uniform: `getDirectionalPadding` already grows whichever edge the expander sits on.
-                    padding: 12,
-                    title: {
-                        fontSize: { $rem: (FONT_SIZE + 4) / FONT_SIZE },
-                    },
-                    subtitle: {
-                        fontSize: { $rem: (FONT_SIZE + 2) / FONT_SIZE },
-                    },
-                    labels: {
-                        $apply: {
-                            fontSize: { $rem: 1 },
-                        },
-                    },
+                subtitle: {
+                    fontSize: { $rem: (FONT_SIZE + 2) / FONT_SIZE },
                 },
-                link: {
-                    interpolation: { type: 'step', ...CORNER_RADIUS },
-                    stroke: SEPARATOR_SECONDARY,
-                },
-                expander: {
-                    padding: 8,
-                    strokeWidth: 2,
-                    stroke: SEPARATOR_PRIMARY,
-                    text: {
+                labels: {
+                    $apply: {
                         fontSize: { $rem: 1 },
                     },
                 },
             },
-        },
-        'box-plot': {
-            series: {
-                glow: { fillOpacity: GLOW_THEME_DEFAULTS.fillOpacity },
+            link: {
+                interpolation: { type: 'step', ...CORNER_RADIUS },
+                stroke: SEPARATOR_SECONDARY,
+            },
+            expander: {
+                padding: 8,
+                strokeWidth: 2,
+                stroke: SEPARATOR_PRIMARY,
+                text: {
+                    fontSize: { $rem: 1 },
+                },
             },
         },
-    };
-}
+    },
+    'box-plot': {
+        series: {
+            glow: { fillOpacity: GLOW_THEME_DEFAULTS.fillOpacity },
+        },
+    },
+};
 
-/** Applies the Opal palette and overrides beneath the user's own theme options. */
-export function withOpalTheme(
-    options: AgChartTheme,
-    fills: Record<string, string>,
-    strokes: Record<string, string>,
-    fibonacciStrokes: string[],
-    navigatorTrackFillOpacity: number,
-    presetName: string | undefined,
-    moduleRegistry: ModuleScope | undefined
-): AgChartTheme {
-    return {
-        ...options,
-        palette: { ...opalPalette(fills, strokes), ...options.palette },
-        overrides: mergeDefaultsShallowOperations(
-            options.overrides,
-            // The preset can only tell a theme default from a user value before the two are merged.
-            withoutPresetThemeSeriesKeys(
-                opalThemeOverrides(fibonacciStrokes, navigatorTrackFillOpacity),
-                presetName,
-                moduleRegistry
-            )
-        ),
-    };
-}
-
-/** Applies theme overrides beneath the user's own, and beneath any already on `options` (e.g. from `withOpalTheme`). */
-export function withCommonOverrides(
-    options: AgChartTheme,
-    common: WithThemeParams<AgThemeOverrides>['common']
-): AgChartTheme {
-    return {
-        ...options,
-        overrides: mergeDefaultsShallowOperations(options.overrides, { common }),
-    };
-}
+type OpalSemanticColor = 'BLUE' | 'RED' | 'GRAY';
 
 export function mixHexColors(color: string, towards: string, ratio: number) {
     return Color.mix(Color.fromHexString(color), Color.fromHexString(towards), ratio).toHexString();
 }
 
+/** The default colours that light and dark derive from their own fills, strokes and background in the same way. */
+export function opalDefaultColors<
+    F extends Record<OpalSemanticColor | 'YELLOW', string>,
+    S extends Record<OpalSemanticColor, string>,
+>(fills: F, strokes: S, background: string) {
+    const up = { fill: fills.BLUE, stroke: strokes.BLUE };
+    const down = { fill: fills.RED, stroke: strokes.RED };
+    const neutral = { fill: fills.GRAY, stroke: strokes.GRAY };
+    const backgroundRatios = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9];
+    return {
+        fills,
+        fillsFallback: Object.values<string>(fills),
+        strokes,
+        sequentialColors: getSequentialColors(fills),
+        secondDivergingColors: [mixHexColors(fills.YELLOW, background, 0.4), fills.BLUE],
+        secondSequentialColors: [
+            fills.BLUE,
+            ...backgroundRatios.map((ratio) => mixHexColors(fills.BLUE, background, ratio)),
+        ],
+        up,
+        down,
+        neutral,
+        altUp: up,
+        altDown: down,
+        altNeutral: neutral,
+    };
+}
+
 const CONTROL_BORDER_WIDTH = 2;
 
-// Shared by light and dark so an annotation textbox's border stays visible against either background,
-// rather than falling back to the base theme's fixed, low-contrast light-mode border.
 export const OPAL_PRIVATE_THEME_PARAMETERS: WithThemeParams<AgChartPrivateThemeParams> = {
     annotationHandleColor: { $ref: 'backgroundColor' },
     annotationTextboxBackgroundColor: { $foregroundBackgroundMix: 0.1 },
+    // The default borders of the light and dark base themes are too faint against Opal's backgrounds.
     annotationTextboxBorderColor: SEPARATOR_PRIMARY,
-    // The base theme's default is a fixed blue; Opal text annotations use the theme's text colour.
+    // The light base theme's default is a fixed blue.
     annotationTextColor: { $ref: 'foregroundColor' },
+    financialNavigatorHandleHeight: NAVIGATOR_HANDLE.height,
 };
 
 export const OPAL_THEME_PARAMETERS = {
@@ -565,4 +553,10 @@ export const OPAL_THEME_PARAMETERS = {
     axisTitleColor: { $ref: 'subtleTextColor' },
     axisTitleFontWeight: 500,
     navigatorHandleBorder: { color: SEPARATOR_PRIMARY, width: CONTROL_BORDER_WIDTH },
+} satisfies Partial<WithThemeParams<AgChartAllThemeParams>>;
+
+export const OPAL_FINANCIAL_THEME_PARAMETERS = {
+    chartPadding: 0,
+    captionLayoutStyle: 'overlay',
+    captionAlignment: 'left',
 } satisfies Partial<WithThemeParams<AgChartAllThemeParams>>;

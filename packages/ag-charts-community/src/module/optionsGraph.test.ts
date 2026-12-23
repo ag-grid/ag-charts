@@ -7,6 +7,7 @@ import { getChartTheme } from '../chart/mapping/themes';
 import { setAgChartsDebug } from '../chart/test/seriesAccessors';
 import { CssColorResolver } from './cssColorResolver';
 import { OptionsGraph, type PartialDerivation, createOptionsGraph } from './optionsGraph';
+import { mergeThemeValues } from './optionsGraphOperations';
 import { mockCssColors } from './test/moduleAccessors';
 
 function prepareOptions(options: PlainObject) {
@@ -2677,6 +2678,86 @@ describe('OptionsGraph', () => {
             graph.clearSafe();
 
             expect(graph.getOptionSource(['title', 'text'])).toBe('user');
+        });
+    });
+
+    describe('theme values over operation defaults', () => {
+        const sides = (top: number, right: number, bottom: number, left: number) => ({ top, right, bottom, left });
+
+        it.each([
+            ['a plain default', 1, 2, undefined, 2],
+            [
+                'an object default, by key',
+                { a: 1, b: { c: 1, d: 1 } },
+                { b: { c: 2 } },
+                undefined,
+                { a: 1, b: { c: 2, d: 1 } },
+            ],
+            ['a conditional default', { $if: [true, 1, 3] }, 2, undefined, 2],
+            [
+                '$apply',
+                { $apply: { a: 1, b: { c: 1, d: 1 } } },
+                { b: { c: 2 } },
+                [{ a: 5 }],
+                [{ a: 5, b: { c: 2, d: 1 } }],
+            ],
+            [
+                '$apply with another $apply',
+                { $apply: { a: 1, b: { c: 1, d: 1 } } },
+                { $apply: { b: { c: 2 } } },
+                [{ a: 5 }],
+                [{ a: 5, b: { c: 2, d: 1 } }],
+            ],
+            ['$applyCycle', { $applyCycle: [['x']] }, ['y', 'z'], undefined, ['y', 'z']],
+            ['$applySwitch', { $applySwitch: [{ $path: 'type' }, 1, ['a', { b: 1 }]] }, 2, undefined, 2],
+            [
+                "$applySwitch without losing the user's case",
+                { $applySwitch: [{ $path: 'type' }, 1, ['a', { b: 1 }]] },
+                2,
+                { type: 'a' },
+                { type: 'a', b: 1 },
+            ],
+            ['$applyLineDash', { $applyLineDash: [[], 1] }, [4, 2], undefined, [4, 2]],
+            ['$applyLineDash with a named dash', { $applyLineDash: [[4, 2], 1] }, 'solid', undefined, []],
+            [
+                '$applyLineDash with an operation',
+                { $applyLineDash: [[4, 2], 1] },
+                { $if: [true, 'solid', 'dot'] },
+                undefined,
+                [],
+            ],
+            ['$merge', { $merge: [{ a: 1, b: 1 }] }, { a: 2 }, undefined, { a: 2, b: 1 }],
+            ['$applyPadding with a number', { $applyPadding: sides(1, 2, 3, 4) }, 8, undefined, sides(8, 8, 8, 8)],
+            ['$applyPadding with some sides', { $applyPadding: 4 }, { top: 8 }, undefined, sides(8, 4, 4, 4)],
+            [
+                '$applyPadding with some sides of a conditional default',
+                { $applyPadding: { $if: [true, sides(1, 2, 3, 4), 0] } },
+                { top: 8 },
+                undefined,
+                sides(8, 2, 3, 4),
+            ],
+            [
+                '$applyPadding beneath the user',
+                { $applyPadding: 4 },
+                { top: 8, left: 8 },
+                { top: 1 },
+                sides(1, 4, 4, 8),
+            ],
+        ])('should merge into %s', (_name, defaultValue, themeValue, userValue, expected) => {
+            const config = { line: mergeThemeValues({ option: themeValue }, { option: defaultValue }) };
+            const userOptions = prepareOptions(userValue === undefined ? {} : { option: userValue });
+
+            expect(new OptionsGraph(config, userOptions).resolve(testLogger).option).toStrictEqual(expected);
+        });
+
+        it('should still put theme overrides above the theme values', () => {
+            const config = {
+                line: mergeThemeValues({ padding: { top: 8, left: 8 } }, { padding: { $applyPadding: 4 } }),
+            };
+            const overrides = { line: { padding: { top: 6 } } };
+            const graph = new OptionsGraph(config, prepareOptions({}), undefined, {}, {}, overrides);
+
+            expect(graph.resolve(testLogger).padding).toStrictEqual(sides(6, 4, 4, 8));
         });
     });
 });
