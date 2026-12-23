@@ -99,10 +99,6 @@ export function createNumberFormatter(format: string | FormatterOptions) {
     }
 
     return (n: AgNumericValue, fractionDigits?: number) => {
-        // Math/toFixed below throw on bigint, so format it directly.
-        if (typeof n === 'bigint') {
-            return `${prefix}${n.toLocaleString('en-US')}${suffix}`;
-        }
         // `fractionDigits` is decimal places for 'f'/'%' and untyped formats, but a tick step elsewhere.
         let effectivePrecision: number;
         if (formatterPrecision != null) {
@@ -112,7 +108,15 @@ export function createNumberFormatter(format: string | FormatterOptions) {
         } else {
             effectivePrecision = defaultFormatterPrecision;
         }
-        let result = formatBody(n, effectivePrecision);
+        let bigIntDigits: string | undefined;
+        let value: number;
+        if (typeof n === 'bigint') {
+            value = Number(n);
+            bigIntDigits = formatBigIntDigits(n, value, type, precisionIsNaN, effectivePrecision);
+        } else {
+            value = n;
+        }
+        let result = bigIntDigits ?? formatBody(value, effectivePrecision);
         if (trim) {
             result = removeTrailingZeros(result);
         }
@@ -126,13 +130,13 @@ export function createNumberFormatter(format: string | FormatterOptions) {
             result = `${symbolPrefix}${result}`;
         }
 
-        if (type === 's') {
-            result = `${result}${getSIPrefix(n)}`;
+        if (type === 's' && bigIntDigits == null) {
+            result = `${result}${getSIPrefix(value)}`;
         }
         if (type === '%' || type === 'p') {
             result = `${result}%`;
         }
-        const { value: signedResult, prefixLength: signPrefixLength } = addSign(n, result, sign);
+        const { value: signedResult, prefixLength: signPrefixLength } = addSign(value, result, sign);
         const totalPrefixLength = signPrefixLength + symbolPrefixLength;
         let output = signedResult;
         if (width != null && !Number.isNaN(width)) {
@@ -141,6 +145,44 @@ export function createNumberFormatter(format: string | FormatterOptions) {
         output = `${prefix}${output}${suffix}`;
         return output;
     };
+}
+
+/** The digits of a bigint for the types that show every digit, or `undefined` for a type that rounds. */
+function formatBigIntDigits(
+    n: bigint,
+    narrowed: number,
+    type: string | undefined,
+    precisionIsNaN: boolean,
+    precision: number
+): string | undefined {
+    const abs = n < 0n ? -n : n;
+    switch (type) {
+        case 'f':
+        case 'F':
+            return addFractionZeros(abs, precision);
+        case '%':
+            return addFractionZeros(abs * 100n, precisionIsNaN ? 0 : precision);
+        case 'd':
+            return abs.toString();
+        case 'b':
+            return abs.toString(2);
+        case 'o':
+            return abs.toString(8);
+        case 'x':
+            return abs.toString(16);
+        case 'X':
+            return abs.toString(16).toUpperCase();
+        case 'p':
+            return Number.isFinite(narrowed * 100) ? undefined : (abs * 100n).toString();
+        case 'n':
+        case undefined:
+            if (precisionIsNaN) return abs.toString();
+    }
+    return Number.isFinite(narrowed) ? undefined : abs.toString();
+}
+
+function addFractionZeros(n: bigint, precision: number) {
+    return precision > 0 ? `${n}.${'0'.repeat(precision)}` : n.toString();
 }
 
 const integerTypes: Record<string, (n: number) => string> = {

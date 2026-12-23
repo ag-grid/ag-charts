@@ -10,10 +10,28 @@ describe('number format', () => {
         expect(createNumberFormatter('.4f')!(123)).toBe('123.0000');
         expect(createNumberFormatter('f')!(0.1234567890123456)).toBe('0.123457');
     });
-    test('bigint values format at full precision without throwing (AG-16608)', () => {
-        expect(createNumberFormatter('.2f')!(9007199254740993n)).toBe('9,007,199,254,740,993');
+    test('bigint values keep every digit in formats that show them all', () => {
+        expect(createNumberFormatter('.2f')!(9007199254740993n)).toBe('9007199254740993.00');
         expect(createNumberFormatter(',.0f')!(9007199254740993n)).toBe('9,007,199,254,740,993');
-        expect(createNumberFormatter('f')!(-9007199254740993n)).toBe('-9,007,199,254,740,993');
+        expect(createNumberFormatter('f')!(-9007199254740993n)).toBe('\u22129007199254740993.000000');
+        expect(createNumberFormatter('d')!(9007199254740993n)).toBe('9007199254740993');
+        expect(createNumberFormatter('x')!(9007199254740993n)).toBe('20000000000001');
+        expect(createNumberFormatter('.1%')!(9007199254740993n)).toBe('900719925474099300.0%');
+        expect(createNumberFormatter('$#{,}')!(9007199254740993n, 0)).toBe('$9,007,199,254,740,993');
+    });
+    test.each(['~s', '.3r', '.2e', '.3', '.2p', 'n', '(,d', '$012d', '+.1f', '#b', '#o', '#x', '#X', '%', '.1%'])(
+        'bigint values format as the equal number with %s',
+        (format) => {
+            const f = createNumberFormatter(format)!;
+            for (const n of [0, 48879, -10000000]) {
+                expect(f(BigInt(n))).toBe(f(n));
+            }
+        }
+    );
+    test('bigint values beyond the number range show every digit in formats that round', () => {
+        const digits = `1${'0'.repeat(400)}`;
+        expect(createNumberFormatter('~s')!(BigInt(digits))).toBe(digits);
+        expect(createNumberFormatter('.2p')!(BigInt(digits))).toBe(`${digits}00%`);
     });
     test('rounded percentage', () => {
         const f = createNumberFormatter('.0%')!;

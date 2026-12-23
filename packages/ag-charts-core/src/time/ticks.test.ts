@@ -24,6 +24,17 @@ describe('tickFormat', () => {
 
         expect(format!(9_007_199_254_740_993n)).toBe('$9,007,199,254,740,993 USD');
     });
+
+    test('derives the precision from bigint ticks as from number ticks', () => {
+        const ticks = [0n, 5_000_000n, 10_000_000n, 12_500_000n];
+
+        expect(ticks.map(tickFormat(ticks, 's')!)).toEqual(['0', '5.00M', '10.0M', '12.5M']);
+        expect(ticks.map(tickFormat(ticks, '~s')!)).toEqual(['0', '5M', '10M', '12.5M']);
+    });
+
+    test('formats a bigint tick with no format the same as other unformatted values', () => {
+        expect(tickFormat([0n, 1n])!(-9_007_199_254_740_993n)).toBe('-9,007,199,254,740,993');
+    });
 });
 
 describe('ticks', () => {

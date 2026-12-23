@@ -2,6 +2,7 @@ import type { AgTimeInterval } from 'ag-charts-types';
 
 import { clamp, countFractionDigits } from '../data/numbers';
 import { rescaleVisibleRange } from '../data/visibleRange';
+import { formatValue } from '../format/formatUtil';
 import { createNumberFormatter, parseNumberFormat } from '../format/numberFormat';
 import type { Logger } from '../logging/logger';
 import {
@@ -200,10 +201,19 @@ export function tickFormat(
     const options = parseNumberFormat(format ?? ',f');
     if (options == null) return;
 
+    // Created before a precision is derived from the ticks, which would round a bigint in an untyped format.
+    let bigIntFormatter: ((n: bigint) => string) | undefined;
+    if (format == null) {
+        bigIntFormatter = formatValue;
+    } else if (options.type == null) {
+        bigIntFormatter = createNumberFormatter(options);
+    }
+
     if (options.precision == null || Number.isNaN(options.precision)) {
+        const numericTicks = ticks.map((x) => (typeof x === 'bigint' ? Number(x) : x));
         if (options.type == null || 'eEFgGnprs'.includes(options.type)) {
             options.precision = Math.max(
-                ...ticks.map((x) => {
+                ...numericTicks.map((x) => {
                     if (!Number.isFinite(x)) return 0;
                     const [integer, decimal] = x.toExponential((options.type == null ? 12 : 6) - 1).split(/[.e]/g);
                     return (integer !== '1' && integer !== '-1' ? 1 : 0) + decimalPlaces(decimal) + 1;
@@ -211,7 +221,7 @@ export function tickFormat(
             );
         } else if ('f%'.includes(options.type)) {
             options.precision = Math.max(
-                ...ticks.map((x) => {
+                ...numericTicks.map((x) => {
                     if (!Number.isFinite(x) || x === 0) return 0;
                     const l = Math.floor(Math.log10(Math.abs(x)));
                     const digits = options.type == null ? 12 : 6;
@@ -223,9 +233,8 @@ export function tickFormat(
         }
     }
     const formatter = createNumberFormatter(options);
-    // Route bigint through the formatter too: it applies the format's prefix/suffix and pins en-US grouping
-    // for bigint full-precision, so a bigint tick honours the user's label format rather than emitting a bare number.
-    return (n) => formatter(typeof n === 'bigint' ? n : Number(n));
+    bigIntFormatter ??= formatter;
+    return (n) => (typeof n === 'bigint' ? bigIntFormatter(n) : formatter(Number(n)));
 }
 
 function bigIntTickStep(extent: bigint, count: number): bigint {
