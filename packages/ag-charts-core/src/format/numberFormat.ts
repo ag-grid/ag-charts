@@ -1,6 +1,6 @@
 import type { AgNumericValue } from 'ag-charts-types';
 
-import { clamp } from '../data/numbers';
+import { absValue, clamp } from '../data/numbers';
 import { isString } from '../data/typeGuards';
 import { warnOnce } from '../logging/logger';
 
@@ -125,8 +125,8 @@ export function createNumberFormatter(format: string | FormatterOptions) {
             result = `${symbolPrefix}${result}`;
         }
 
-        if (type === 's' && bigIntDigits == null) {
-            result = `${result}${getSIPrefix(value)}`;
+        if (type === 's') {
+            result = `${result}${getSIPrefix(bigIntDigits == null ? value : n)}`;
         }
         if (type === '%' || type === 'p') {
             result = `${result}%`;
@@ -142,7 +142,7 @@ export function createNumberFormatter(format: string | FormatterOptions) {
     };
 }
 
-/** Every digit of a bigint, or `undefined` for a type that rounds, unless the value is beyond the number range. */
+/** Formats a bigint from its digits, or returns `undefined` when rounding it as a number is exact enough. */
 function formatBigIntDigits(
     n: bigint,
     type: string | undefined,
@@ -168,8 +168,57 @@ function formatBigIntDigits(
         case 'X':
             return digits.toString(16).toUpperCase();
     }
-    const showsEveryDigit = precisionIsNaN && (type == null || type === 'n');
-    return showsEveryDigit || !Number.isFinite(Number(digits)) ? digits.toString() : undefined;
+    if (precisionIsNaN && (type == null || type === 'n')) {
+        return digits.toString();
+    }
+    // Narrowing an unsafe integer rounds it once before the format rounds it again.
+    return digits > Number.MAX_SAFE_INTEGER ? roundBigInt(digits, type, precision) : undefined;
+}
+
+function roundBigInt(n: bigint, type: string | undefined, precision: number): string | undefined {
+    const integerDigits = n.toString().length;
+    switch (type) {
+        case 'e':
+            return bigIntToExponential(n, precision);
+        case 'E':
+            return bigIntToExponential(n, precision).toUpperCase();
+        case 'p':
+        case 'r':
+            return bigIntToFixed(n, 0, precision - integerDigits);
+        case 's': {
+            const power = getSIPrefixPower(n);
+            return bigIntToFixed(n, power, precision - (integerDigits - power));
+        }
+        case 'G':
+            return roundBigInt(n, 'g', precision)?.toUpperCase();
+        case 'g':
+        case 'n':
+        case undefined:
+            return integerDigits <= precision
+                ? addFractionZeros(n, precision - integerDigits)
+                : bigIntToExponential(n, Math.max(precision - 1, 0));
+    }
+}
+
+/** `n / 10 ** power` to a number of decimals, where negative decimals round to tens, hundreds and so on. */
+function bigIntToFixed(n: bigint, power: number, decimals: number) {
+    const dropped = power - decimals;
+    const unit = 10n ** BigInt(Math.abs(dropped));
+    const rounded = dropped > 0 ? (n + unit / 2n) / unit : n * unit;
+    if (decimals <= 0) {
+        return (rounded * 10n ** BigInt(-decimals)).toString();
+    }
+    const text = rounded.toString();
+    return `${text.slice(0, -decimals)}.${text.slice(-decimals)}`;
+}
+
+function bigIntToExponential(n: bigint, decimals: number) {
+    const power = n.toString().length - 1;
+    const mantissa = bigIntToFixed(n, power, decimals);
+    // Rounding can carry into another digit, as in 9.99 to 10.0.
+    return mantissa.startsWith('10')
+        ? `${bigIntToFixed(n, power + 1, decimals)}e+${power + 1}`
+        : `${mantissa}e+${power}`;
 }
 
 function addFractionZeros(n: bigint, precision: number) {
@@ -286,12 +335,17 @@ function insertSeparator(numString: string, separator: string) {
     return `${integerChars.join('')}${fractionalPart}`;
 }
 
-function getSIPrefix(n: number) {
+function getSIPrefix(n: AgNumericValue) {
     return siPrefixes[getSIPrefixPower(n)];
 }
 
-function getSIPrefixPower(n: number) {
-    const power = n === 0 || Number.isNaN(n) ? 0 : Math.floor(Math.log10(Math.abs(n)) / 3) * 3;
+function getSIPrefixPower(n: AgNumericValue) {
+    let power = 0;
+    if (typeof n === 'bigint') {
+        power = Math.floor((absValue(n).toString().length - 1) / 3) * 3;
+    } else if (n !== 0 && !Number.isNaN(n)) {
+        power = Math.floor(Math.log10(Math.abs(n)) / 3) * 3;
+    }
     return clamp(minSIPrefix, power, maxSIPrefix);
 }
 
