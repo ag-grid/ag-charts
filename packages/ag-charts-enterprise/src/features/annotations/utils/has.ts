@@ -11,15 +11,24 @@ import type {
 import { type CalloutDatum, calloutDatum } from '../callout/calloutDatum';
 import { type CommentDatum, commentDatum } from '../comment/commentDatum';
 import type { CrossLineDatum } from '../cross-line/crossLineDatum';
+import type { EventMarkerDatum } from '../event-marker/eventMarkerDatum';
 import { quickDatePriceRangeDatum } from '../measurer/measurerDatum';
-import { type NoteTypeDatum, isNoteType } from '../note/noteDatum';
-import { type TextTypeDatum, anchoredTextDatum, textDatum } from '../text/textDatum';
-import { isChannelType, isCrossLineType, isLineType, isMeasurerType, isShapeType, isTextType } from './types';
+import { type NoteDatum, noteDatum } from '../note/noteDatum';
+import { type TextDatum, textDatum } from '../text/textDatum';
+import {
+    isChannelType,
+    isCrossLineType,
+    isEventMarkerType,
+    isLineType,
+    isMeasurerType,
+    isShapeType,
+    isTextType,
+} from './types';
 
 type StyledLineDatumType = Exclude<LineDatumType | ChannelDatumType | MeasurerDatumType, EphemeralDatumType>;
 
-export function hasFontSize(datum?: AnnotationDatum): datum is Exclude<TextualDatumType, NoteTypeDatum> {
-    return isTextType(datum) && !isNoteType(datum);
+export function hasFontSize(datum?: AnnotationDatum): datum is Exclude<TextualDatumType, NoteDatum> {
+    return isTextType(datum) && !noteDatum.is(datum);
 }
 
 export function hasLineStyle(datum?: AnnotationDatum): datum is StyledLineDatumType {
@@ -32,12 +41,12 @@ export function hasLineColor(datum?: AnnotationDatum) {
         isChannelType(datum) ||
         isMeasurerType(datum) ||
         calloutDatum.is(datum) ||
-        isNoteType(datum)
+        noteDatum.is(datum)
     );
 }
 
-export function hasIconColor(datum?: AnnotationDatum) {
-    return isNoteType(datum);
+export function hasIconColor(datum?: AnnotationDatum): datum is NoteDatum {
+    return noteDatum.is(datum);
 }
 
 export function hasFillColor(datum?: AnnotationDatum) {
@@ -50,18 +59,18 @@ export function hasFillColor(datum?: AnnotationDatum) {
     );
 }
 
-export function hasFillField(
-    datum: AnnotationDatum
-): datum is ShapeDatumType | CommentDatum | CalloutDatum | NoteTypeDatum {
-    return isShapeType(datum) || commentDatum.is(datum) || calloutDatum.is(datum) || isNoteType(datum);
+export function hasFillField(datum: AnnotationDatum): datum is ShapeDatumType | CommentDatum | CalloutDatum {
+    return isShapeType(datum) || commentDatum.is(datum) || calloutDatum.is(datum);
 }
 
 export function hasBackground(datum: AnnotationDatum): datum is ChannelDatumType | MeasurerDatumType {
     return isChannelType(datum) || isMeasurerType(datum);
 }
 
-export function hasStroke(datum: AnnotationDatum): datum is Exclude<AnnotationDatum, ShapeDatumType | TextTypeDatum> {
-    return !isShapeType(datum) && !textDatum.is(datum) && !anchoredTextDatum.is(datum);
+export function hasStroke(
+    datum: AnnotationDatum
+): datum is Exclude<AnnotationDatum, ShapeDatumType | TextDatum | EventMarkerDatum> {
+    return !isShapeType(datum) && !isEventMarkerType(datum) && !textDatum.is(datum);
 }
 
 export function hasExtendable(
@@ -71,7 +80,7 @@ export function hasExtendable(
 }
 
 export function hasTextColor(datum?: AnnotationDatum) {
-    return isTextType(datum) && !isNoteType(datum);
+    return isTextType(datum) && !noteDatum.is(datum);
 }
 
 export function hasLineText(datum?: AnnotationDatum): datum is StyledLineDatumType {

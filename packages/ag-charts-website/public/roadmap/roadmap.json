@@ -1,5 +1,5 @@
 {
-    "lastUpdated": "2026-12-09",
+    "lastUpdated": "2026-12-22",
     "introTitle": "Our 2027 roadmap",
     "introText": "In 2027 we're focused on deeper data exploration, richer maps and financial charts, more flexible exports, and extended selection. Planned items reflect current intent, and timing may shift as priorities evolve.",
     "items": [
@@ -8,7 +8,7 @@
             "title": "Legend Customisation",
             "q": 1,
             "year": 2027,
-            "status": "planned",
+            "status": "in-progress",
             "why": "Lets developers match legends to their application's design without building a custom legend outside the chart.",
             "desc": "More control over legend layout, item content and styling.",
             "link": null
@@ -28,7 +28,7 @@
             "title": "Financial Chart Customisation",
             "q": 1,
             "year": 2027,
-            "status": "planned",
+            "status": "in-progress",
             "why": "Gives developers greater control to build bespoke financial and trading applications.",
             "desc": "Custom user series, configurable axis types, and status bar control for the financial chart.",
             "link": null

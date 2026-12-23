@@ -197,8 +197,7 @@ describe('CartesianAxis animation', () => {
         await chart.updateDelta({ axes: { x: { max: 200 } } });
         const trajectory = await frames.captureAnimationFrames(chart, sampleScene);
 
-        // Mirror of the unreversed case: tick 100 starts at the range START and slides right. On a
-        // reversed-axis domain change the stroke path stays empty until trailing.
+        // Mirror of the unreversed case: tick 100 starts at the range START and slides right.
         const slidesRight = { during: 'update', expect: ['increases', 'bounded'] } as const;
         const rightTick = (id: string): Record<string, SceneNodeExpectation> => ({
             [`axis[bottom]/text[${id}]`]: { x: slidesRight, opacity: fadesOut },
@@ -206,6 +205,10 @@ describe('CartesianAxis animation', () => {
             [`axis[bottom]/grid/line[${id}]`]: { x1: slidesRight, x2: slidesRight, opacity: fadesOut },
         });
         expectSceneTrajectory(trajectory, {
+            'series[0]/path[stroke]': {
+                x: { during: 'update', expect: ['increases', 'progresses', 'bounded'] },
+                width: { during: 'update', expect: ['decreases', 'progresses', 'bounded'] },
+            },
             // Tick 100 survives the step-20 -> step-50 re-tick (value 100 is in both sets), so it
             // slides right at full opacity rather than fading out.
             ...bottomTick('l:100', { slide: slidesRight }),

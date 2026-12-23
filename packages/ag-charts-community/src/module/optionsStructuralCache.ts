@@ -6,6 +6,7 @@ import {
     type LogIssue,
     type ModuleScope,
     createScopedCache,
+    deepClone,
     deepFreeze,
 } from 'ag-charts-core';
 import type { AgChartThemeParams } from 'ag-charts-types';
@@ -88,7 +89,14 @@ export function getStructuralCacheEntry(key: string, moduleRegistry: ModuleScope
 }
 
 export function setStructuralCacheEntry(key: string, value: StructuralCacheEntry, moduleRegistry: ModuleScope) {
-    structuralCaches.for(moduleRegistry).set(key, deepFreeze(value));
+    // The chart's options graph still writes to these objects, so the entry holds copies of them.
+    const entry: StructuralCacheEntry = {
+        ...value,
+        processedOptions: deepClone(value.processedOptions),
+        themeParameters: deepClone(value.themeParameters),
+        annotationThemes: deepClone(value.annotationThemes),
+    };
+    structuralCaches.for(moduleRegistry).set(key, deepFreeze(entry));
 }
 
 /** Test-only: drop all cached entries so cases start from a known cold state. */

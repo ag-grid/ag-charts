@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type {
-    AgAnchoredTextAnnotation,
     AgAnnotation,
     AgAnnotationsEvent,
     AgAnnotationsToolbarItem,
@@ -11,6 +10,8 @@ import type {
 import {
     clickAction,
     deproxy,
+    differingBytes,
+    dispatchPointerLeaveEvents,
     doubleClickAction,
     dragAction,
     expectErrorsCalls,
@@ -19,7 +20,9 @@ import {
     getAxisCoordinate,
     getAxisLayoutState,
     getSeriesRect,
+    getTooltipElement,
     hoverAction,
+    isTooltipVisible,
     keyDownAction,
     mouseDownAction,
     mouseUpAction,
@@ -29,13 +32,16 @@ import {
     setupMockCanvas,
     setupMockConsole,
     waitForChartStability,
+    waitForChartStabilityUntil,
 } from 'ag-charts-community-test';
 import { BandScale, Group, type Node, Rect, Text } from 'ag-charts-core';
 import type {
     AgAnnotationValue,
     AgAnnotationsOptions,
     AgAnnotationsThemeableOptions,
+    AgEventMarkerAnnotation,
     AgHorizontalLineAnnotation,
+    AgTextAnnotation,
 } from 'ag-charts-types';
 
 import {
@@ -48,7 +54,6 @@ import {
     getAnnotationYAxisDomain,
     giveChartLayout,
     hasAnnotationAxisButton,
-    pressAnnotationToolbarCreate,
 } from '../../test/featureAccessors';
 import { prepareEnterpriseTestOptions } from '../../test/utils';
 import { AxisLabelScene } from './scenes/axisLabelScene';
@@ -191,6 +196,34 @@ describe('Annotations', () => {
             });
             expect(themes['fibonacci-retracement'].strokes).toEqual(strokes);
         });
+
+        const NOTE_AT = { x: { __type: 'date', value: '2024-07-01' }, y: 75 } as const;
+        it.each([
+            ['a note', 'its deprecated top-level fill', { type: 'note', ...NOTE_AT }, { fill: RED }, RED, true],
+            ['a note', 'its marker fill', { type: 'note', ...NOTE_AT }, { marker: { fill: GREEN } }, GREEN, false],
+            [
+                'a note',
+                'its deprecated top-level fill over its marker fill',
+                { type: 'note', ...NOTE_AT },
+                { fill: RED, marker: { fill: GREEN } },
+                RED,
+                true,
+            ],
+        ] as const)(
+            'fills %s marker from %s in a theme override',
+            async (_type, _name, at, styles, fill, deprecated) => {
+                await prepareChart(
+                    { annotations: [{ ...at, text: 'Themed' }] },
+                    {
+                        ...ANNOTATIONS_EXAMPLE_OPTIONS,
+                        theme: { overrides: { common: { annotations: { [at.type]: styles } } } },
+                    }
+                );
+                expect(chart.getState().annotations?.[0]).toMatchObject({ marker: { fill } });
+                const warning = `AG Charts - Option \`theme.overrides.common.annotations.${at.type}.fill\` is deprecated. Use \`marker.fill\` instead.`;
+                expectWarningsCalls().toEqual(deprecated ? [[warning]] : []);
+            }
+        );
     });
 
     describe('malformed initialState', () => {
@@ -338,6 +371,80 @@ describe('Annotations', () => {
                 ],
             });
             await compare();
+        });
+
+        it('should render note markers of each shape, with labels, an image fill and a dashed stroke', async () => {
+            const at = (month: string, y: number) => ({ x: { __type: 'date' as const, value: `2024-${month}-01` }, y });
+            const avatar = `${process.cwd()}/packages/ag-charts-website/public/example-assets/docs-images/ag-grid-logomark.png`;
+            await prepareChart({
+                annotations: [
+                    { type: 'note', text: 'Default', ...at('02', 80) },
+                    { type: 'note', text: 'Letter', ...at('03', 80), marker: { label: { text: 'B' } } },
+                    {
+                        type: 'note',
+                        text: 'Circle',
+                        ...at('04', 80),
+                        marker: { shape: 'circle', size: 24, fill: 'seagreen', label: { text: 'A' } },
+                    },
+                    {
+                        type: 'note',
+                        text: 'Avatar',
+                        ...at('05', 80),
+                        marker: {
+                            shape: 'circle',
+                            size: 32,
+                            fill: { type: 'image', url: avatar, fit: 'cover' },
+                            stroke: 'black',
+                            strokeWidth: 2,
+                        },
+                    },
+                    {
+                        type: 'note',
+                        text: 'Dashed',
+                        ...at('06', 80),
+                        marker: { shape: 'square', size: 20, fill: 'gold', stroke: 'black', lineDash: 'dash' },
+                    },
+                    { type: 'note', text: 'Pin', ...at('07', 80), marker: { shape: 'pin', size: 30, fill: 'tomato' } },
+                    {
+                        type: 'note',
+                        text: 'Anchored',
+                        x: { ratio: 0.9 },
+                        y: { ratio: 0.3 },
+                        marker: { shape: 'star', size: 28, label: { text: '!', color: 'yellow' } },
+                    },
+                ],
+            });
+            await compare();
+        });
+
+        it('spaces the lines of a marker label by its lineHeight', async () => {
+            await prepareChart();
+            const label = { text: 'A\nB' };
+            const note = { type: 'note', text: 'Lines', x: { __type: 'date', value: '2024-07-01' }, y: 75 };
+            const natural = await applyAnnotations([{ ...note, marker: { shape: 'circle', size: 40, label } }]);
+            const spaced = await applyAnnotations([
+                { ...note, marker: { shape: 'circle', size: 40, label: { ...label, lineHeight: 30 } } },
+            ]);
+
+            expect(differingBytes(spaced, natural)).toBeGreaterThan(0);
+        });
+
+        const SAVED_NOTE = { type: 'note', text: 'Saved', x: { __type: 'date', value: '2024-07-01' }, y: 75 } as const;
+
+        it('should draw a note saved with its colours at the top level as before, with them moved to its marker', async () => {
+            const colors = { fill: RED, fillOpacity: 0.5, stroke: GREEN, strokeOpacity: 0.8, strokeWidth: 3 };
+            await prepareChart({ annotations: [{ ...SAVED_NOTE, ...colors }] });
+            await compare();
+
+            const [saved] = chart.getState().annotations ?? [];
+            expect(saved).toMatchObject({ marker: colors });
+            expect(saved).not.toHaveProperty('fill');
+        });
+
+        it('keeps the marker fill of a note saved with a top-level fill as well', async () => {
+            await prepareChart({ annotations: [{ ...SAVED_NOTE, fill: RED, marker: { fill: GREEN } }] });
+
+            expect(chart.getState().annotations?.[0]).toMatchObject({ marker: { fill: GREEN } });
         });
 
         it('should render a callout annotation', async () => {
@@ -1246,7 +1353,7 @@ describe('Annotations', () => {
                 { type: 'line', start: { x: { ratio: 0.2 }, y: { offset: 100 } }, end: { x: atRatio(0.8), y: 70 } },
                 { type: 'horizontal-line', value: { ratio: 0.3, offset: 10 } },
                 { type: 'arrow', start: { x: { ratio: 0.1 }, y: 20 }, end: { x: atRatio(0.8), y: { ratio: 0.8 } } },
-                { type: 'anchored-text', x: { ratio: 0.8 }, y: { ratio: 0.85 }, text: 'Anchored' },
+                { type: 'text', x: { ratio: 0.8 }, y: { ratio: 0.85 }, text: 'Positioned' },
             ];
             await prepareChart(
                 { annotations },
@@ -1273,11 +1380,11 @@ describe('Annotations', () => {
             await keyDownAction(line.x, line.y, { key: 'v', code: 'KeyV', ctrlKey: true })(chart);
             await waitForChartStability(chart);
 
-            const anchored = canvasPoint({ ratio: 0.8, offset: 38 }, { ratio: 0.85, offset: 25 });
+            const positioned = canvasPoint({ ratio: 0.8, offset: 38 }, { ratio: 0.85, offset: 25 });
             // The drag leaves the text selected, where a click would start editing it.
-            await drag(canvasPoint({ ratio: 0.8, offset: 8 }, { ratio: 0.85, offset: 5 }), anchored);
-            await keyDownAction(anchored.x, anchored.y, { key: 'c', code: 'KeyC', ctrlKey: true })(chart);
-            await keyDownAction(anchored.x, anchored.y, { key: 'v', code: 'KeyV', ctrlKey: true })(chart);
+            await drag(canvasPoint({ ratio: 0.8, offset: 8 }, { ratio: 0.85, offset: 5 }), positioned);
+            await keyDownAction(positioned.x, positioned.y, { key: 'c', code: 'KeyC', ctrlKey: true })(chart);
+            await keyDownAction(positioned.x, positioned.y, { key: 'v', code: 'KeyV', ctrlKey: true })(chart);
             await waitForChartStability(chart);
 
             const { width, height } = getSeriesRect(chart);
@@ -1296,14 +1403,15 @@ describe('Annotations', () => {
                 }),
                 expect.objectContaining({ type: 'horizontal-line', value: { ratio: 0.3, offset: expect.closeTo(70) } }),
                 expect.objectContaining({
-                    type: 'anchored-text',
+                    type: 'text',
                     x: { ratio: expect.any(Number) },
                     y: { ratio: expect.any(Number) },
                 }),
             ]);
             // A pasted text moves left by half its box and up by its height, which depend on the font.
             const [, pasted] = saved.filter(
-                (annotation): annotation is AgAnchoredTextAnnotation => annotation.type === 'anchored-text'
+                (annotation): annotation is AgTextAnnotation & { x: { ratio: number }; y: { ratio: number } } =>
+                    annotation.type === 'text'
             );
             expect(pasted.x.ratio).toBeLessThan(dragged.x);
             expect(pasted.y.ratio).toBeGreaterThan(dragged.y);
@@ -1348,50 +1456,7 @@ describe('Annotations', () => {
             expect(chart.getState().annotations?.[1]).toMatchObject({ value: { ratio: 0.2, offset: -6 } });
         });
 
-        it('creates anchored text and note from the toolbar at the ratios of the series area clicked', async () => {
-            await prepareFixedAxesChart();
-            const created = [
-                { type: 'anchored-text', x: 0.25, y: 0.6, text: 'Text' },
-                { type: 'anchored-note', x: 0.7, y: 0.3, text: 'Note' },
-            ] as const;
-            for (const { type, x, y, text } of created) {
-                pressAnnotationToolbarCreate(chart, type);
-                await clickAt(canvasPoint(x, y));
-                const textArea = chartBody().querySelector<HTMLElement>('.ag-charts-text-input__textarea')!;
-                textArea.innerText = text;
-                textArea.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-                await waitForChartStability(chart);
-            }
-
-            expect(chart.getState().annotations).toEqual(
-                created.map(({ type, x, y, text }) =>
-                    expect.objectContaining({
-                        type,
-                        text,
-                        x: { ratio: expect.closeTo(x, 2) },
-                        y: { ratio: expect.closeTo(y, 2) },
-                    })
-                )
-            );
-        });
-
-        it('draws anchored text and note as text and note at the same position', async () => {
-            await prepareFixedAxesChart();
-            const baseline = ctx.snapshot();
-
-            const anchored = await applyAnnotations([
-                { type: 'anchored-text', x: { ratio: 0.25 }, y: { ratio: 0.6 }, text: 'Text' },
-                { type: 'anchored-note', x: { ratio: 0.7, offset: 10 }, y: { offset: 60 }, text: 'Note' },
-            ]);
-            const unanchored = await applyAnnotations([
-                { type: 'text', x: { ratio: 0.25 }, y: { ratio: 0.6 }, text: 'Text' },
-                { type: 'note', x: { ratio: 0.7, offset: 10 }, y: { offset: 60 }, text: 'Note' },
-            ]);
-            expect(anchored).not.toMatchImage(baseline, { writeDiff: false });
-            expect(anchored).toMatchImage(unanchored);
-        });
-
-        it('warns about and drops a coordinate that is neither a value nor a position, or of the wrong kind for its annotation', async () => {
+        it('warns about and drops a coordinate that is neither a value nor a position, or a position where only values go', async () => {
             await prepareFixedAxesChart([
                 { type: 'text', x: {} as never, y: 50, text: 'Empty' },
                 { type: 'text', x: { ratio: 'half' } as never, y: 50, text: 'Half' },
@@ -1413,7 +1478,6 @@ describe('Annotations', () => {
                     start: { x: atRatio(0.2), y: { ratio: 0.2 } as never },
                     end: { x: atRatio(0.8), y: 40 },
                 },
-                { type: 'anchored-text', x: 50 as never, y: { ratio: 0.5 }, text: 'Value' },
             ]);
 
             expectWarningsCalls().toEqual([
@@ -1424,11 +1488,9 @@ describe('Annotations', () => {
                 [warning('annotations[4][type=date-range].end.y', '{"offset":40}', VALUE)],
                 [warning('annotations[5][type=text].x', '{"ratio":1.5}', COORDINATE)],
                 [warning('annotations[6][type=fibonacci-retracement].start.y', '{"ratio":0.2}', VALUE)],
-                [warning('annotations[7][type=anchored-text].x', '50', POSITION)],
             ]);
-            const [empty, half, grouping, channel, measurer, beyond, fibonacci, anchored] =
-                chart.getState().annotations ?? [];
-            expect(chart.getState().annotations).toHaveLength(8);
+            const [empty, half, grouping, channel, measurer, beyond, fibonacci] = chart.getState().annotations ?? [];
+            expect(chart.getState().annotations).toHaveLength(7);
             expect(empty).not.toHaveProperty('x');
             expect(half).not.toHaveProperty('x');
             expect(grouping).not.toHaveProperty('x');
@@ -1436,7 +1498,175 @@ describe('Annotations', () => {
             expect(measurer).not.toHaveProperty('end.y');
             expect(beyond).not.toHaveProperty('x');
             expect(fibonacci).not.toHaveProperty('start.y');
-            expect(anchored).not.toHaveProperty('x');
+        });
+
+        describe('event markers', () => {
+            const marker = (ratio: number, rest: Partial<AgEventMarkerAnnotation> = {}): AgEventMarkerAnnotation => ({
+                type: 'event-marker',
+                x: atRatio(ratio),
+                ...rest,
+            });
+            /** The centre of a default circle marker, size 20, whose bottom edge is `bottom` above the series area. */
+            const markerCentre = (ratio: number, bottom = 4) => canvasPoint(ratio, { offset: bottom + 10 });
+            const internal = () => deproxy(chart);
+            const shownTooltip = () => (isTooltipVisible(internal()) ? getTooltipElement(internal()) : null);
+
+            async function hoverAt({ x, y }: { x: number; y: number }) {
+                await hoverAction(x, y)(chart);
+                await waitForChartStability(chart);
+            }
+
+            it('draws each marker on the bottom of the series area at its x value, raised by its offset, over the markers before it', async () => {
+                await prepareFixedAxesChart([
+                    marker(0.2, { marker: { label: { text: 'E' } } }),
+                    marker(0.4, { marker: { shape: 'pin', fill: 'tomato' } }),
+                    marker(0.6, { marker: { label: { text: 'A' } } }),
+                    marker(0.61, { marker: { fill: 'seagreen', label: { text: 'B' } } }),
+                    marker(0.8, { y: { offset: 40 }, marker: { label: { text: 'N' } } }),
+                ]);
+                await compare();
+            });
+
+            it('shows a string tooltip as HTML and an object as a heading, rows and a symbol, and none for a marker without one', async () => {
+                const earnings = {
+                    heading: 'Earnings',
+                    symbol: { line: { stroke: 'red' } },
+                    data: [{ label: 'EPS', value: '2.18' }],
+                };
+                await prepareFixedAxesChart([
+                    marker(0.3, { tooltip: '<b>Dividend</b> 0.25' }),
+                    marker(0.6, { tooltip: earnings }),
+                    marker(0.9),
+                ]);
+
+                await hoverAt(markerCentre(0.3));
+                expect(shownTooltip()?.querySelector('b')?.textContent).toBe('Dividend');
+
+                await hoverAt(markerCentre(0.6));
+                const tooltip = shownTooltip();
+                expect(tooltip?.querySelector('.ag-charts-tooltip-heading')?.textContent).toBe('Earnings');
+                expect(tooltip?.querySelector('.ag-charts-tooltip-label')?.textContent).toBe('EPS');
+                expect(tooltip?.querySelector('.ag-charts-tooltip-value')?.textContent).toBe('2.18');
+                expect(tooltip?.querySelector('svg line, svg path')?.getAttribute('stroke')).toBe('red');
+
+                await hoverAt(markerCentre(0.9));
+                expect(shownTooltip()).toBeNull();
+            });
+
+            it('shows its tooltip in place of the series tooltip, which returns when the pointer does, and hides it after a delay once the pointer leaves', async () => {
+                const juneRatio = (new Date('2024-06-15').getTime() - X_MIN) / (X_MAX - X_MIN);
+                await prepareFixedAxesChart([marker(juneRatio, { tooltip: 'Launch' })]);
+                const datum = canvasPoint(juneRatio, 0.5);
+
+                await hoverAt(datum);
+                const seriesTooltip = shownTooltip()?.textContent;
+                expect(seriesTooltip).toBeTruthy();
+
+                await hoverAt(markerCentre(juneRatio));
+                expect(shownTooltip()?.textContent).toBe('Launch');
+
+                await hoverAt(datum);
+                expect(shownTooltip()?.textContent).toBe(seriesTooltip);
+
+                await hoverAt(markerCentre(juneRatio));
+                dispatchPointerLeaveEvents(chart);
+                expect(shownTooltip()?.textContent).toBe('Launch');
+                await waitForChartStabilityUntil(chart, () => shownTooltip() == null, 'the marker tooltip to hide');
+            });
+
+            it('updates its tooltip with the chart, and hides it once the marker is removed or out of view', async () => {
+                await prepareFixedAxesChart([marker(0.2, { tooltip: 'Dividend' }), marker(0.8, { tooltip: 'Launch' })]);
+
+                await hoverAt(markerCentre(0.8));
+                expect(shownTooltip()?.textContent).toBe('Launch');
+                await chart.setState({ ...chart.getState(), annotations: [marker(0.2, { tooltip: 'Dividend' })] });
+                await waitForChartStability(chart);
+                expect(shownTooltip()).toBeNull();
+
+                await hoverAt(markerCentre(0.2));
+                await chart.setState({ ...chart.getState(), annotations: [marker(0.2, { tooltip: 'Paid' })] });
+                await waitForChartStability(chart);
+                expect(shownTooltip()?.textContent).toBe('Paid');
+
+                await chart.updateDelta({ axes: { x: { min: new Date(atRatio(0.1).value) } } });
+                await waitForChartStability(chart);
+                expect(shownTooltip()?.textContent).toBe('Paid');
+
+                await chart.updateDelta({ axes: { x: { min: new Date(atRatio(0.5).value) } } });
+                await waitForChartStability(chart);
+                expect(shownTooltip()).toBeNull();
+            });
+
+            it('neither selects, deletes, cuts nor drags a marker', async () => {
+                await prepareFixedAxesChart([marker(0.5, { tooltip: 'Launch' })]);
+                const state = chart.getState().annotations;
+                const centre = markerCentre(0.5);
+
+                await clickAt(centre);
+                expect(shownTooltip()?.textContent).toBe('Launch');
+                expect(chartBody().querySelector('.ag-charts-floating-toolbar')).toBeNull();
+
+                for (const key of [
+                    { key: 'Delete', code: 'Delete' },
+                    { key: 'Backspace', code: 'Backspace' },
+                    { key: 'x', code: 'KeyX', ctrlKey: true },
+                ]) {
+                    await clickAt(centre);
+                    await keyDownAction(centre.x, centre.y, key)(chart);
+                    await waitForChartStability(chart);
+                    expect(chart.getState().annotations).toEqual(state);
+                }
+
+                await hoverAt(centre);
+                await dragAction(centre, { x: centre.x + 50, y: centre.y - 50 })(chart);
+                await waitForChartStability(chart);
+                expect(chart.getState().annotations).toEqual(state);
+            });
+
+            it('shows no tooltip while the validation overlay is shown, and its tooltip once the overlay is dismissed', async () => {
+                await prepareChart(
+                    {
+                        annotations: [
+                            { ...marker(0.5, { tooltip: 'Launch' }), readOnly: false } as AgEventMarkerAnnotation,
+                        ],
+                    },
+                    { ...FIXED_AXES_OPTIONS, validations: { showOverlayOn: ['warning'] } }
+                );
+                expectWarningsCalls().toEqual([
+                    [warning('annotations[0][type=event-marker].readOnly', 'false', 'the value true')],
+                ]);
+                const centre = markerCentre(0.5);
+
+                await hoverAt(centre);
+                expect(shownTooltip()).toBeNull();
+
+                chartBody().querySelector<HTMLElement>('.ag-charts-validation-overlay__dismiss')?.click();
+                await waitForChartStability(chart);
+                await hoverAt({ x: centre.x, y: centre.y - 100 });
+                await hoverAt(centre);
+                expect(shownTooltip()?.textContent).toBe('Launch');
+            });
+
+            it('warns about and drops an x position, hiding the marker, a y value and a readOnly of false', async () => {
+                await prepareFixedAxesChart([
+                    marker(0.2, { x: { ratio: 0.2 } as never, tooltip: 'Dropped' }),
+                    marker(0.5, { y: 50 as never }),
+                    { ...marker(0.8), readOnly: false } as AgEventMarkerAnnotation,
+                ]);
+
+                expectWarningsCalls().toEqual([
+                    [warning('annotations[0][type=event-marker].x', '{"ratio":0.2}', VALUE)],
+                    [warning('annotations[1][type=event-marker].y', '50', POSITION)],
+                    [warning('annotations[2][type=event-marker].readOnly', 'false', 'the value true')],
+                ]);
+                const [position, value, writeable] = chart.getState().annotations ?? [];
+                expect(position).not.toHaveProperty('x');
+                expect(value).toHaveProperty('y', { offset: 4 });
+                expect(writeable).toHaveProperty('readOnly', true);
+
+                await hoverAt(markerCentre(0));
+                expect(shownTooltip()?.textContent).not.toBe('Dropped');
+            });
         });
     });
 
@@ -2396,7 +2626,14 @@ describe('Annotations', () => {
                     await pickDialogColor(0, BLUE);
                     await editCoordinate('Y', '70');
                 },
-                expected: { type: 'note', text: 'Edited note', fontSize: 28, color: GREEN, fill: BLUE, y: 70 },
+                expected: {
+                    type: 'note',
+                    text: 'Edited note',
+                    fontSize: 28,
+                    color: GREEN,
+                    marker: { fill: BLUE },
+                    y: 70,
+                },
             },
             {
                 annotation: {

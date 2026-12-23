@@ -63,7 +63,7 @@ function colorFields(datum: AnnotationDatum, colorPickerType: AnnotationOptionsC
                 fields.push([datum.axisLabel, ['fill', 'fillOpacity', 'stroke', 'strokeOpacity']]);
             }
             if (hasIconColor(datum)) {
-                fields.push([datum, ['fill', 'fillOpacity']]);
+                fields.push([datum.marker, ['fill', 'fillOpacity']]);
             } else if (hasStroke(datum)) {
                 const colorKeys = isFibonacciType(datum) ? ['isMultiColor', 'rangeStroke'] : ['stroke'];
                 fields.push([datum, ['strokeOpacity', ...colorKeys]]);
@@ -124,8 +124,8 @@ export function setColor(
             }
 
             if (hasIconColor(datum)) {
-                datum.fill = color;
-                datum.fillOpacity = opacity;
+                datum.marker.fill = color;
+                datum.marker.fillOpacity = opacity;
             } else if (hasStroke(datum)) {
                 datum.strokeOpacity = opacity;
                 if (isFibonacciType(datum)) {

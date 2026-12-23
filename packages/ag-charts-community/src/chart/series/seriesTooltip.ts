@@ -9,7 +9,13 @@ import {
     scaleLineDashName,
     toTextString,
 } from 'ag-charts-core';
-import type { AgLineDashName, AgTooltipRendererSymbolLine, PixelSize } from 'ag-charts-types';
+import type {
+    AgLineDashName,
+    AgTooltipRendererResult,
+    AgTooltipRendererSymbolLine,
+    PixelSize,
+    TextValue,
+} from 'ag-charts-types';
 
 import type { LegendLine, LegendMarker, LegendSymbolOptions } from '../legend/legendSymbol';
 import type { TooltipContent, TooltipStructuredContent } from '../tooltip/tooltip';
@@ -38,10 +44,7 @@ function buildLineWithMarkerDefaults(
 }
 
 /** The marker with a stock dash name from the renderer resolved to its array. */
-function resolveMarkerLineDash<M extends { lineDash?: PixelSize[] | AgLineDashName; strokeWidth?: number }>(
-    marker: M | undefined
-) {
-    if (marker == null) return marker;
+function resolveMarkerLineDash<M extends { lineDash?: PixelSize[] | AgLineDashName; strokeWidth?: number }>(marker: M) {
     const lineDash = resolveLineDash(marker.lineDash, marker.strokeWidth);
     return lineDash === marker.lineDash ? marker : { ...marker, lineDash };
 }
@@ -54,6 +57,14 @@ export function formatSeriesTooltip<P>(
     params: P
 ): TooltipContent {
     const overrides = tooltip.renderer == null ? undefined : callWithContext(callers, tooltip.renderer, params);
+    return applyTooltipResult(content, overrides);
+}
+
+/** Applies a tooltip renderer's result over the `content` built for it, which a text result replaces. */
+export function applyTooltipResult(
+    content: TooltipStructuredContent,
+    overrides: TextValue | AgTooltipRendererResult | undefined
+): TooltipContent {
     if (isString(overrides) || isNumber(overrides) || isDate(overrides)) {
         return { type: 'raw', rawHtmlString: toTextString(overrides) };
     }

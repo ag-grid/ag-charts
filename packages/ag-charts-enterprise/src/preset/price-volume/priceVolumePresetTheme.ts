@@ -5,8 +5,6 @@ import type {
     AgAnnotationsThemeableOptions,
     AgFibonacciAnnotationStyles,
     AgMeasurerAnnotationStyles,
-    AgNoteAnnotationStyles,
-    AgTextAnnotationStyles,
     StrokeOptions,
     TextOptions,
     WithThemeParams,
@@ -16,6 +14,7 @@ import {
     DEFAULT_FIBONACCI_STROKES,
     MAGNET_THEME,
     MEASURER_STATISTICS_THEME,
+    NOTE_MARKER_THEME,
     QUICK_MEASURER_DIVIDER_THEME,
 } from '../../features/annotations/annotationsTheme';
 
@@ -73,28 +72,6 @@ const measurer: WithThemeParams<AgMeasurerAnnotationStyles> = {
     handle: { ...handle },
     text: { ...lineText },
     statistics: { ...MEASURER_STATISTICS_THEME },
-};
-
-const textAnnotation: WithThemeParams<AgTextAnnotationStyles> = {
-    ...font,
-    ...axes,
-    handle: { ...handle },
-};
-
-const noteAnnotation: WithThemeParams<AgNoteAnnotationStyles> = {
-    ...font,
-    ...axes,
-    color: { $ref: 'annotationTextboxTextColor' },
-    fill: { $ref: 'annotationColor' },
-    stroke: { $ref: 'chartBackgroundColor' },
-    strokeWidth: 1,
-    strokeOpacity: 1,
-    handle: { ...handle },
-    background: {
-        fill: { $ref: 'annotationTextboxBackgroundColor' },
-        stroke: { $ref: 'annotationTextboxBorderColor' },
-        strokeWidth: 1,
-    },
 };
 
 export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = {
@@ -157,10 +134,23 @@ export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = 
         handle: { ...handle },
         fill: { $ref: 'annotationColor' },
     },
-    note: { ...noteAnnotation },
-    text: { ...textAnnotation },
-    'anchored-text': { ...textAnnotation },
-    'anchored-note': { ...noteAnnotation },
+    note: {
+        ...font,
+        ...axes,
+        color: { $ref: 'annotationTextboxTextColor' },
+        marker: NOTE_MARKER_THEME,
+        handle: { ...handle },
+        background: {
+            fill: { $ref: 'annotationTextboxBackgroundColor' },
+            stroke: { $ref: 'annotationTextboxBorderColor' },
+            strokeWidth: 1,
+        },
+    },
+    text: {
+        ...font,
+        ...axes,
+        handle: { ...handle },
+    },
 
     // Shapes
     arrow: {

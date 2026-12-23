@@ -72,13 +72,6 @@ const TOOLS: ToolCase[] = [
     },
     {
         menu: 'Text Annotations',
-        item: 'Anchored Text',
-        type: 'anchored-text',
-        expected: { 'x.ratio': 0.5, 'y.ratio': 0.5 },
-        opensTextInput: true,
-    },
-    {
-        menu: 'Text Annotations',
         item: 'Callout',
         type: 'callout',
         expected: {},

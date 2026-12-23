@@ -19,7 +19,7 @@ describe('accessible presets', () => {
                 baseTheme: preset.baseTheme,
                 params: preset.params,
                 palette: completePalette(preset.palette),
-                patternFills: preset.patternFills,
+                accessibleStyling: preset.accessibleStyling,
             });
             const stock = _Theme.getChartTheme(preset.baseTheme);
             const fromExport = _Theme.getChartTheme(exported);

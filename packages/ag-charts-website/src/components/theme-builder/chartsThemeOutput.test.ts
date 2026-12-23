@@ -1,6 +1,8 @@
 import { deriveStroke } from '@ag-website-shared/components/theme-builder/palette';
 import { describe, expect, it } from 'vitest';
 
+import { _Theme } from 'ag-charts-community';
+
 import { renderChartsThemeCode, toChartTheme } from './chartsThemeOutput';
 
 const selection = {
@@ -102,14 +104,14 @@ describe('renderChartsThemeCode', () => {
     });
 });
 
-describe('pattern fills', () => {
+describe('accessible styling', () => {
     it('leaves fills as plain colours while the switch is off', () => {
-        expect(toChartTheme({ ...selection, patternFills: false }).palette?.fills).toEqual(['#5090dc', '#ffa03a']);
+        expect(toChartTheme({ ...selection, accessibleStyling: false }).palette?.fills).toEqual(['#5090dc', '#ffa03a']);
         expect(renderChartsThemeCode(selection)).not.toContain('pattern');
     });
 
     it('draws each series as a pattern in its stroke over its fill while the switch is on', () => {
-        const palette = toChartTheme({ ...selection, patternFills: true }).palette;
+        const palette = toChartTheme({ ...selection, accessibleStyling: true }).palette;
         expect(palette?.fills).toEqual([
             expect.objectContaining({ type: 'pattern', fill: deriveStroke('#5090dc'), backgroundFill: '#5090dc' }),
             expect.objectContaining({ type: 'pattern', fill: '#cc6f10', backgroundFill: '#ffa03a' }),
@@ -118,27 +120,55 @@ describe('pattern fills', () => {
         expect(palette?.strokes).toEqual([deriveStroke('#5090dc'), '#cc6f10']);
     });
 
-    it('fills markers solid, as the accessible themes do, over a base theme without patterns', () => {
-        const solid = { fill: { type: 'solid' } };
-        expect(toChartTheme({ ...selection, patternFills: true }).overrides).toEqual({
-            line: { series: { marker: solid } },
-            area: { series: { marker: solid } },
-            scatter: { series: solid },
-            'radar-line': { series: { marker: solid } },
+    it('gives each series its own line dash and marker shape while the switch is on', () => {
+        const { lineDashes, markerShapes } = _Theme.themes['ag-opal']!().palette;
+        expect(toChartTheme({ ...selection, accessibleStyling: true }).palette).toEqual(
+            expect.objectContaining({ lineDashes, markerShapes })
+        );
+    });
+
+    it('draws every series solid with a circle marker while the switch is off, over an accessible base theme', () => {
+        expect(toChartTheme({ ...selection, baseTheme: 'ag-opal', accessibleStyling: false }).palette).toEqual(
+            expect.objectContaining({ lineDashes: ['solid'], markerShapes: ['circle'] })
+        );
+    });
+
+    it.each([
+        ['an accessible base theme with the switch on', { baseTheme: 'ag-opal-dark', accessibleStyling: true }],
+        ['any other base theme with the switch off', { accessibleStyling: false }],
+    ] as const)('leaves line dashes and marker shapes to %s', (_, change) => {
+        const palette = toChartTheme({ ...selection, ...change }).palette;
+        expect(palette).not.toHaveProperty('lineDashes');
+        expect(palette).not.toHaveProperty('markerShapes');
+    });
+
+    it('fills markers solid and keeps areas solid, as the accessible themes do, over a base theme without patterns', () => {
+        const solidMarker = { fill: { type: 'solid' } };
+        const solidLine = { lineDash: 'solid' };
+        expect(toChartTheme({ ...selection, accessibleStyling: true }).overrides).toEqual({
+            line: { series: { marker: solidMarker } },
+            area: { series: { ...solidLine, marker: solidMarker } },
+            'range-area': { series: solidLine },
+            scatter: { series: solidMarker },
+            'radar-line': { series: { marker: solidMarker } },
+            'radar-area': { series: solidLine },
         });
     });
 
     it.each(['ag-opal', 'ag-opal-dark', 'ag-opal-financial', 'ag-opal-financial-dark'] as const)(
         'leaves markers to %s, which already fills them solid',
         (baseTheme) => {
-            expect(toChartTheme({ ...selection, baseTheme, patternFills: true }).overrides).toBeUndefined();
+            expect(toChartTheme({ ...selection, baseTheme, accessibleStyling: true }).overrides).toBeUndefined();
         }
     );
 
     it.each([
-        ['the switch is off', { patternFills: false }],
-        ['no palette is set, so there are no patterns', { patternFills: true, palette: { fills: [], strokes: [] } }],
-    ])('leaves markers alone when %s', (_, change) => {
+        ['the switch is off', { accessibleStyling: false }],
+        [
+            'no palette is set, so there are no patterns',
+            { accessibleStyling: true, palette: { fills: [], strokes: [] } },
+        ],
+    ])('leaves series overrides alone when %s', (_, change) => {
         expect(toChartTheme({ ...selection, ...change }).overrides).toBeUndefined();
     });
 });

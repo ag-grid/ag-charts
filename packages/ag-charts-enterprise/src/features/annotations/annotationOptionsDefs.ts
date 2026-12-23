@@ -1,4 +1,5 @@
 import {
+    MARKER_SHAPES,
     type OptionsDefs,
     array,
     arrayOf,
@@ -6,6 +7,8 @@ import {
     buttonNameAdvisory,
     callback,
     colorOrRef,
+    colorUnion,
+    deprecated,
     fillOptionsDef,
     fontOptionsDef,
     lineDashOptionsDef,
@@ -30,6 +33,7 @@ import type {
     AgAnnotationAxisLabelStyles,
     AgAnnotationAxisLabelVisibility,
     AgAnnotationHandleStyles,
+    AgAnnotationMarker,
     AgAnnotationOptionsToolbarButton,
     AgAnnotationOptionsToolbarSwitch,
     AgAnnotationSelectionAxisLabel,
@@ -47,6 +51,7 @@ import type {
     AgCrossLineAnnotationStyles,
     AgCrossLineAxisLabel,
     AgDisjointChannelAnnotationStyles,
+    AgEventMarkerAnnotationStyles,
     AgFibonacciAnnotationStyles,
     AgLastPriceLineOptions,
     AgLineAnnotationStyles,
@@ -226,14 +231,32 @@ export const annotationCommentStylesDefs: OptionsDefs<AgCommentAnnotationStyles>
     ...annotationTextStylesDef,
 };
 
-export const annotationNoteStylesDefs: OptionsDefs<AgNoteAnnotationStyles> = {
+export const annotationMarkerDefs: OptionsDefs<AgAnnotationMarker> = {
+    shape: union('note', ...Object.keys(MARKER_SHAPES)),
+    size: positiveNumber,
     ...fillOptionsDef,
     ...strokeOptionsDef,
+    ...lineDashOptionsDef,
+    label: {
+        ...fontOptionsDef,
+        text: string,
+    },
+};
+
+const markerMoved = (key: string) => `Use \`marker.${key}\` instead.`;
+
+export const annotationNoteStylesDefs: OptionsDefs<AgNoteAnnotationStyles> = {
+    fill: deprecated(colorUnion, markerMoved('fill')),
+    fillOpacity: deprecated(ratio, markerMoved('fillOpacity')),
+    stroke: deprecated(colorOrRef, markerMoved('stroke')),
+    strokeOpacity: deprecated(ratio, markerMoved('strokeOpacity')),
+    strokeWidth: deprecated(positiveNumber, markerMoved('strokeWidth')),
     ...annotationTextStylesDef,
     background: {
         ...fillOptionsDef,
         ...strokeOptionsDef,
     },
+    marker: annotationMarkerDefs,
 };
 
 export const annotationShapeStylesDefs: OptionsDefs<AgShapeAnnotationStyles> = {
@@ -243,6 +266,11 @@ export const annotationShapeStylesDefs: OptionsDefs<AgShapeAnnotationStyles> = {
     handle: annotationHandleStylesDefs,
     ...annotationAxesDefs,
     ...fillOptionsDef,
+};
+
+export const annotationEventMarkerStylesDefs: OptionsDefs<AgEventMarkerAnnotationStyles> = {
+    visible: boolean,
+    marker: annotationMarkerDefs,
 };
 
 export const annotationMeasurerStylesDefs: OptionsDefs<AgMeasurerAnnotationStyles> = {
@@ -307,8 +335,6 @@ export const annotationOptionsDef: OptionsDefs<AgAnnotationsOptions> = {
                                 'comment',
                                 'callout',
                                 'note',
-                                'anchored-text',
-                                'anchored-note',
                                 'clear'
                             )
                         ),
@@ -405,11 +431,10 @@ export const annotationThemeOptionsDef: OptionsDefs<AgAnnotationsThemeableOption
     comment: withThemeTextAlign(annotationCommentStylesDefs),
     note: withThemeTextAlign(annotationNoteStylesDefs),
     text: withThemeTextAlign(annotationTextStylesDef),
-    'anchored-text': withThemeTextAlign(annotationTextStylesDef),
-    'anchored-note': withThemeTextAlign(annotationNoteStylesDefs),
     arrow: annotationLineStyleDefs,
     'arrow-up': annotationShapeStylesDefs,
     'arrow-down': annotationShapeStylesDefs,
+    'event-marker': annotationEventMarkerStylesDefs,
     'date-range': annotationMeasurerStylesDefs,
     'price-range': annotationMeasurerStylesDefs,
     'date-price-range': annotationMeasurerStylesDefs,

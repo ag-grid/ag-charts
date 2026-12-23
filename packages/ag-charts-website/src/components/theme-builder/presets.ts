@@ -47,8 +47,8 @@ export type ChartsPreset = {
     pageBackgroundColor: string;
     params: Record<string, unknown>;
     palette: Palette;
-    /** Whether choosing it turns pattern fills on. Off unless set. */
-    patternFills?: boolean;
+    /** Whether choosing it turns accessible styling on. Off unless set. */
+    accessibleStyling?: boolean;
 };
 
 /** Ordered light, dark, light, dark, so no two neighbouring cards look alike. */
@@ -77,7 +77,7 @@ export const PRESETS: ChartsPreset[] = [
         pageBackgroundColor: '#F2F2F2',
         params: {},
         palette: getPalette('ag-opal'),
-        patternFills: true,
+        accessibleStyling: true,
     },
     {
         id: 'accessible-dark',
@@ -87,7 +87,7 @@ export const PRESETS: ChartsPreset[] = [
         pageBackgroundColor: '#1A1A1A',
         params: {},
         palette: getPalette('ag-opal-dark'),
-        patternFills: true,
+        accessibleStyling: true,
     },
     {
         // Airy and spacious: large, light type with generous line height and

@@ -608,6 +608,19 @@ describe('BoxPlotSeries', () => {
             expect(wick(unselected)).toEqual({ stroke: 'black', strokeWidth: 3 });
         });
 
+        it('a selected whisker follows the selected box once an update turns selection on', async () => {
+            const selectedItem = { strokeWidth: 7 };
+            await create({ selection: { enabled: false, selectedItem } });
+            const series = { ...BOX_PLOT_SERIES, stroke: 'blue', strokeWidth: 3 };
+            await chart!.updateDelta({ series: [{ ...series, selection: { enabled: true, selectedItem } }] });
+            await waitForChartStability(chart!);
+            await selectFirstItem();
+
+            const [selected, unselected] = itemNodes<WickNode>(chart!);
+            expect(wick(selected)).toEqual({ stroke: 'blue', strokeWidth: 7 });
+            expect(wick(unselected)).toEqual({ stroke: 'blue', strokeWidth: 3 });
+        });
+
         async function selectFirstItem() {
             const { id, data } = getSeriesAggregationInternals(chart!);
             chart!.setSelection([{ seriesId: id, itemId: data!.getItemIdFromIndex(0) }]);

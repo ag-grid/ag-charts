@@ -12,7 +12,7 @@ import { Fragment } from 'react';
 import { InheritedValueNote } from './InheritedValueNote';
 import { useSeriesStrokesPreviewed } from './chartTypes';
 import { useSetEditedGroup } from './editedGroup';
-import { usePalette, usePatternFills, useStrokeDirection } from './paletteModel';
+import { useAccessibleStyling, usePalette, useStrokeDirection } from './paletteModel';
 import { type ChartsParamConfig, type ChartsParamRow, GENERAL_GROUP_ID, PARAM_GROUPS } from './params';
 
 const PALETTE_SECTION = 'Palette';
@@ -41,10 +41,10 @@ const paramEditor = (param: ChartsParamConfig) => (
     />
 );
 
-const PATTERN_FILLS_LABEL = 'Pattern Fills';
+const ACCESSIBLE_STYLING_LABEL = 'Accessible Styling';
 
-const PATTERN_FILLS_DOCS =
-    'Fills each series with a pattern in its stroke colour over a tint of its fill colour, as the accessible themes do, so series can be told apart without relying on colour.';
+const ACCESSIBLE_STYLING_DOCS =
+    'Draws each series as the accessible themes do, with its own pattern fill, line dash and marker shape, so series can be told apart without relying on colour. Each pattern is drawn in the series stroke colour over a tint of its fill colour.';
 
 const paramRow = (row: ChartsParamRow) =>
     Array.isArray(row) ? <LeftBiasRow key={row[0].key}>{row.map(paramEditor)}</LeftBiasRow> : paramEditor(row);
@@ -52,7 +52,7 @@ const paramRow = (row: ChartsParamRow) =>
 export const EditorPanel = () => {
     const sectionProps = useCollapsibleSections(DEFAULT_OPEN_SECTIONS);
     const [palette, setPalette] = usePalette();
-    const [patternFills, setPatternFills] = usePatternFills();
+    const [accessibleStyling, setAccessibleStyling] = useAccessibleStyling();
     const seriesStrokesPreviewed = useSeriesStrokesPreviewed();
     const strokeDirection = useStrokeDirection();
     const setEditedGroup = useSetEditedGroup();
@@ -79,14 +79,14 @@ export const EditorPanel = () => {
                         <CollapsibleSection {...sectionProps(PALETTE_SECTION)}>
                             <Fields>
                                 <FormField
-                                    label={PATTERN_FILLS_LABEL}
-                                    docs={PATTERN_FILLS_DOCS}
+                                    label={ACCESSIBLE_STYLING_LABEL}
+                                    docs={ACCESSIBLE_STYLING_DOCS}
                                     labelControl={
                                         <Checkbox
-                                            checked={patternFills}
-                                            onChange={setPatternFills}
+                                            checked={accessibleStyling}
+                                            onChange={setAccessibleStyling}
                                             useSwitch
-                                            ariaLabel={PATTERN_FILLS_LABEL}
+                                            ariaLabel={ACCESSIBLE_STYLING_LABEL}
                                         />
                                     }
                                 />
@@ -95,7 +95,7 @@ export const EditorPanel = () => {
                                     onChange={setPalette}
                                     strokeDirection={strokeDirection}
                                     // Patterns are drawn in the stroke colour, so the strokes always show.
-                                    seriesStrokesPreviewed={seriesStrokesPreviewed || patternFills}
+                                    seriesStrokesPreviewed={seriesStrokesPreviewed || accessibleStyling}
                                 />
                             </Fields>
                         </CollapsibleSection>

@@ -61,8 +61,6 @@ type AnnotationsToolbarButtonValue =
     | 'comment'
     | 'callout'
     | 'note'
-    | 'anchored-text'
-    | 'anchored-note'
     | 'magnet'
     | 'clear'
     | 'custom';
@@ -317,14 +315,6 @@ export class AnnotationsToolbar {
 
             case 'note':
                 this.onButtonPressCreateAnnotation(event, button.value, AnnotationType.Note);
-                break;
-
-            case 'anchored-text':
-                this.onButtonPressCreateAnnotation(event, button.value, AnnotationType.AnchoredText);
-                break;
-
-            case 'anchored-note':
-                this.onButtonPressCreateAnnotation(event, button.value, AnnotationType.AnchoredNote);
                 break;
 
             case 'magnet':

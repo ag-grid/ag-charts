@@ -4,7 +4,15 @@ import { type AnnotationAxisContext, type AnnotationContext, AnnotationType } fr
 import { getAnnotationLabel } from '../annotationsMenuOptions';
 import type { AnnotationDatum } from '../annotationsSuperTypes';
 import type { CoordinateType } from './scale';
-import { isChannelType, isCrossLineType, isFibonacciType, isLineType, isMeasurerType, isTextType } from './types';
+import {
+    isChannelType,
+    isCrossLineType,
+    isEventMarkerType,
+    isFibonacciType,
+    isLineType,
+    isMeasurerType,
+    isTextType,
+} from './types';
 import { resolveValue } from './values';
 
 type Axis = 'x' | 'y';
@@ -39,11 +47,14 @@ function describePosition(datum: AnnotationDatum, context: AnnotationContext) {
         const end = `${formatValue(datum.end.x, context.xAxis)}, ${formatValue(datum.end.y, context.yAxis)}`;
         return context.localeManager.t('ariaLabelAnnotationRange', { start, end });
     }
+    // Its y is a position in the series area, which says nothing about the event.
+    if (isEventMarkerType(datum)) return describeAnnotationAxis(datum, context, 'x');
     return `${describeAnnotationAxis(datum, context, 'x')}, ${describeAnnotationAxis(datum, context, 'y')}`;
 }
 
 function getText(datum: AnnotationDatum) {
     if (isTextType(datum)) return datum.text;
+    if (isEventMarkerType(datum)) return datum.marker.label.text ?? '';
     if (isLineType(datum) || isChannelType(datum) || isMeasurerType(datum) || isFibonacciType(datum)) {
         return datum.text.label;
     }
@@ -53,7 +64,7 @@ function getText(datum: AnnotationDatum) {
 /** The accessible name of an annotation in the keyboard list: its text, if any, where it is and its type. */
 export function describeAnnotation(datum: AnnotationDatum, context: AnnotationContext) {
     const { localeManager } = context;
-    const label = getAnnotationLabel(datum.type);
+    const label = isEventMarkerType(datum) ? 'ariaLabelAnnotationEventMarker' : getAnnotationLabel(datum.type);
     const type = label == null ? datum.type : localeManager.t(label);
     const position = describePosition(datum, context);
     const text = getText(datum)

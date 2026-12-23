@@ -117,6 +117,12 @@ describe('cspRules', () => {
             expect(site).toContain("'sha256-7slCn/usH14D/QjSBhHPAkSInIZY56XqT8LTtYE71U8='");
         });
 
+        it('also authorises the updated referrer-tracking UTM tags', () => {
+            const site = getCspDirectives({ env: 'production', scope: 'site' })['script-src'];
+            expect(site).toContain("'sha256-2Dwh88tmhjfs4eExVkRTFxxyu9sC8w8wrwk8fvfK9q0='"); // page-view capture
+            expect(site).toContain("'sha256-5PV4HkvyGt/sNNONRAxXGC7mQ6kwlqFcYPvtb1o/1S4='"); // webhook POST
+        });
+
         it('allows the Make webhook in connect-src for the attribution POST', () => {
             const site = getCspDirectives({ env: 'production', scope: 'site' });
             expect(site['connect-src']).toContain('https://hook.eu2.make.com');

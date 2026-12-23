@@ -543,6 +543,21 @@ describe('HistogramSeries', () => {
         });
     });
 
+    it('formats time-axis bin dates independently of the gap between rows', async () => {
+        const start = Date.UTC(2024, 0, 1);
+        const second = 1000;
+        const day = 24 * 60 * 60 * second;
+        chart = await createChart({
+            data: [0, second, 5 * day, 40 * day, 300 * day].map((offset) => ({ x: new Date(start + offset) })),
+            series: [{ type: 'histogram', xKey: 'x' }],
+            axes: { x: { type: 'time' }, y: { type: 'number' } },
+        });
+
+        expect(getSeriesAt(chart).getTooltipContent(0, undefined)).toMatchObject({
+            data: [{ value: '05:20 Dec 31 2023 - 08:53:20 Jan 23 2024' }, {}],
+        });
+    });
+
     describe('label placement', () => {
         // A single populated bin keeps the geometry deterministic; the bar grows upward (positive total).
         const sourceData = [

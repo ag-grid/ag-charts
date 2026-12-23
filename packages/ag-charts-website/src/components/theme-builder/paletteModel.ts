@@ -50,24 +50,25 @@ export const setStoredPalette = (store: Store, palette: Palette | undefined) => 
 export const getStoredPalette = (store: Store) => store.get(paletteAtom);
 
 /** Beside the palette rather than in it, since it holds for every colour and survives editing them. */
-const patternFillsAtom = atomWithJSONStorage<boolean | undefined>('charts-pattern-fills', undefined);
+const accessibleStylingAtom = atomWithJSONStorage<boolean | undefined>('charts-accessible-styling', undefined);
 
-export const usePatternFills = () => {
+export const useAccessibleStyling = () => {
     const store = useStore();
-    const [stored, setStored] = useAtom(patternFillsAtom);
-    const setPatternFills = useCallback(
-        (patternFills: boolean) => {
-            setStored(patternFills);
-            addChangedModelItem(store, 'charts-pattern-fills');
+    const [stored, setStored] = useAtom(accessibleStylingAtom);
+    const setAccessibleStyling = useCallback(
+        (accessibleStyling: boolean) => {
+            setStored(accessibleStyling);
+            addChangedModelItem(store, 'charts-accessible-styling');
         },
         [store, setStored]
     );
-    return [stored ?? false, setPatternFills] as const;
+    return [stored ?? false, setAccessibleStyling] as const;
 };
 
-export const setStoredPatternFills = (store: Store, patternFills: boolean) => store.set(patternFillsAtom, patternFills);
+export const setStoredAccessibleStyling = (store: Store, accessibleStyling: boolean) =>
+    store.set(accessibleStylingAtom, accessibleStyling);
 
-export const getStoredPatternFills = (store: Store) => store.get(patternFillsAtom) ?? false;
+export const getStoredAccessibleStyling = (store: Store) => store.get(accessibleStylingAtom) ?? false;
 
 const resolveParamColor = (param: string) => RGBAColor.reinterpretCss(`var(${paramToVariableName(param)})`);
 

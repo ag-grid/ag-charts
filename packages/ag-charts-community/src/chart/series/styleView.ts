@@ -78,8 +78,9 @@ export interface StyleViewSource<TStyle extends PlainObject, TState extends numb
     readonly series: StyleViewCallbacks;
 }
 
-/** How a {@link StyleView} calls a series' stylers. */
+/** What a {@link StyleView} asks of its series: to call its stylers, and whether its items can be selected. */
 export interface StyleViewCallbacks {
+    isSelectionEnabled(): boolean;
     cachedCallWithContext(fn: Callback, params: object): unknown;
     callWithContext(fn: Callback, params: object): unknown;
     cachedDatumCallback<T>(id: unknown, fn: () => T): T | undefined;
@@ -184,6 +185,8 @@ const SELECTION_STATES = [
     SelectionState.OtherItem,
     SelectionState.OtherSeries,
 ];
+// Without data selection, the selection and candidate states of an item are always undefined.
+const UNSELECTABLE_STATES = [undefined];
 
 function selectionSlot(state: SelectionState | undefined): number {
     return state ?? SelectionState.OtherSeries + 1;
@@ -464,9 +467,10 @@ export class StyleView<TStyle extends PlainObject, TState extends number = Highl
     resolveStates() {
         this.sync();
         if (this.derivationSources()?.size === 0) return;
+        const selectionStates = this.source.series.isSelectionEnabled() ? SELECTION_STATES : UNSELECTABLE_STATES;
         for (let highlightState = 0; highlightState < HIGHLIGHT_STATES; highlightState++) {
-            for (const selectionState of SELECTION_STATES) {
-                for (const candidateState of SELECTION_STATES) {
+            for (const selectionState of selectionStates) {
+                for (const candidateState of selectionStates) {
                     this.derivation(itemStates(highlightState as TState, selectionState, candidateState));
                 }
             }

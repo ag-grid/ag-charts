@@ -1,6 +1,8 @@
 // Bundle tree-shake test scenarios.
 // Each scenario defines either an import pattern (re-exported symbols) or a `register` list (a chart
 // entry point registering those modules), and a gzip size limit (bytes).
+// `excludes` names classes whose static `className` must not appear in the bundle, for imports too small for
+// the limit to catch. Name each one in the full bundle's `includes` too, so a rename can't disable the check.
 // Limits are established via `run.sh -u` and should not be edited manually.
 
 export const scenarios = [
@@ -24,6 +26,13 @@ export const scenarios = [
         limit: 404_000,
     },
     {
+        name: 'community/chart/bar',
+        package: 'ag-charts-community',
+        register: ['BarSeriesModule', 'CategoryAxisModule', 'NumberAxisModule'],
+        excludes: ['GroupedCategoryAxis'],
+        limit: 407_000,
+    },
+    {
         name: 'community/chart/pie',
         package: 'ag-charts-community',
         register: ['PieSeriesModule'],
@@ -35,6 +44,7 @@ export const scenarios = [
         name: 'community/full',
         package: 'ag-charts-community',
         import: '*',
+        includes: ['GroupedCategoryAxis'],
         limit: 532_000,
     },
     {
@@ -55,7 +65,7 @@ export const scenarios = [
         name: 'enterprise/chart/floor',
         package: 'ag-charts-enterprise',
         register: [],
-        limit: 426_000,
+        limit: 419_000,
     },
 
     // === ag-charts-enterprise ===
@@ -63,48 +73,49 @@ export const scenarios = [
         name: 'enterprise/full',
         package: 'ag-charts-enterprise',
         import: '*',
-        limit: 905_000,
+        limit: 904_000,
     },
     {
         name: 'enterprise/AllEnterpriseModule',
         package: 'ag-charts-enterprise',
         import: '{ AllEnterpriseModule }',
-        limit: 810_000,
+        limit: 809_000,
     },
     {
         name: 'enterprise/BoxPlotSeriesModule',
         package: 'ag-charts-enterprise',
         import: '{ BoxPlotSeriesModule }',
-        limit: 355_000,
+        limit: 348_000,
     },
     {
         name: 'enterprise/MixedA',
         package: 'ag-charts-enterprise',
         import: '{ BoxPlotSeriesModule, NavigatorModule }',
-        limit: 364_000,
+        excludes: ['GroupedCategoryAxis'],
+        limit: 356_000,
     },
     {
         name: 'enterprise/MixedB',
         package: 'ag-charts-enterprise',
         import: '{ AngleNumberAxisModule, RadialBarSeriesModule, StatusBarModule }',
-        limit: 359_000,
+        limit: 352_000,
     },
     {
         name: 'enterprise/MixedC',
         package: 'ag-charts-enterprise',
         import: '{ FunnelSeriesModule, MapLineSeriesModule, CrosshairModule, GradientLegendModule }',
-        limit: 375_000,
+        limit: 367_000,
     },
     {
         name: 'enterprise/MixedD',
         package: 'ag-charts-enterprise',
         import: '{ HeatmapSeriesModule, LinearGaugeModule, DataSourceModule, ContextMenuModule, AnimationModule }',
-        limit: 383_000,
+        limit: 376_000,
     },
     {
         name: 'enterprise/MixedE',
         package: 'ag-charts-enterprise',
         import: '{ RadarLineSeriesModule, MapMarkerSeriesModule, RangeAreaSeriesModule, BandHighlightModule, SyncModule, ZoomModule }',
-        limit: 407_000,
+        limit: 400_000,
     },
 ];

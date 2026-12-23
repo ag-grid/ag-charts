@@ -8,6 +8,7 @@ import { calloutDatum } from './callout/calloutDatum';
 import { commentDatum } from './comment/commentDatum';
 import { horizontalLineDatum, verticalLineDatum } from './cross-line/crossLineDatum';
 import { disjointChannelDatum } from './disjoint-channel/disjointChannelDatum';
+import { eventMarkerDatum } from './event-marker/eventMarkerDatum';
 import { fibonacciRetracementTrendBasedDatum } from './fibonacci-retracement-trend-based/fibonacciRetracementTrendBasedDatum';
 import { fibonacciRetracementDatum } from './fibonacci-retracement/fibonacciRetracementDatum';
 import { arrowDatum, lineDatum } from './line/lineDatum';
@@ -17,9 +18,9 @@ import {
     priceRangeDatum,
     quickDatePriceRangeDatum,
 } from './measurer/measurerDatum';
-import { anchoredNoteDatum, noteDatum } from './note/noteDatum';
+import { noteDatum } from './note/noteDatum';
 import { parallelChannelDatum } from './parallel-channel/parallelChannelDatum';
-import { anchoredTextDatum, textDatum } from './text/textDatum';
+import { textDatum } from './text/textDatum';
 
 export const annotationDatums: Record<AnnotationType, AnnotationDatumType<AnnotationDatum>> = {
     [AnnotationType.Line]: lineDatum,
@@ -33,11 +34,10 @@ export const annotationDatums: Record<AnnotationType, AnnotationDatumType<Annota
     [AnnotationType.Comment]: commentDatum,
     [AnnotationType.Note]: noteDatum,
     [AnnotationType.Text]: textDatum,
-    [AnnotationType.AnchoredText]: anchoredTextDatum,
-    [AnnotationType.AnchoredNote]: anchoredNoteDatum,
     [AnnotationType.Arrow]: arrowDatum,
     [AnnotationType.ArrowUp]: arrowUpDatum,
     [AnnotationType.ArrowDown]: arrowDownDatum,
+    [AnnotationType.EventMarker]: eventMarkerDatum,
     [AnnotationType.DateRange]: dateRangeDatum,
     [AnnotationType.PriceRange]: priceRangeDatum,
     [AnnotationType.DatePriceRange]: datePriceRangeDatum,

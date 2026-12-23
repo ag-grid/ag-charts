@@ -13,7 +13,7 @@ import {
 import type { DataModelContext } from '../dataModelContext';
 import type { ScopeCacheManager } from '../utils/scopeCache';
 import { DomainInitializer } from './domainInitializer';
-import { ProcessValueFactory, type SpecializedProcessValueFn } from './processValueFactory';
+import { ProcessValueFactory, type SpecializedProcessValueFn, readsKeyValueUnchanged } from './processValueFactory';
 
 /**
  * Checks if two scope arrays overlap (have any common elements).
@@ -50,6 +50,29 @@ function findMatchingKeyDef<K extends string>(
         return keyDef;
     }
     return undefined;
+}
+
+function createKeyDomain(def: InternalDatumPropertyDefinition<any>, domainMode: 'extend' | 'skip'): IDataDomain {
+    if (def.valueType !== 'category') return new ContinuousDomain();
+    const domain = new DiscreteDomain(def.timeDomain === true);
+    if (domainMode === 'extend') {
+        domain.beginProvisionalSortedUnique();
+    }
+    return domain;
+}
+
+/** Value definitions whose column always equals their shared key's column wherever that key is valid. */
+function keyEquivalentValueDefs<K extends string>(
+    sharedKeyDefs: Map<InternalDatumPropertyDefinition<K>, InternalDatumPropertyDefinition<K>>,
+    accessors: Map<string, unknown>
+) {
+    const result = new Map<InternalDatumPropertyDefinition<K>, InternalDatumPropertyDefinition<K>>();
+    for (const [valueDef, keyDef] of sharedKeyDefs) {
+        if (readsKeyValueUnchanged(valueDef, accessors) && readsKeyValueUnchanged(keyDef, accessors)) {
+            result.set(valueDef, keyDef);
+        }
+    }
+    return result;
 }
 
 /**
@@ -333,16 +356,13 @@ export class DomainManager<D extends object, K extends keyof D & string> {
 
         const dataDomain: Map<object, IDataDomain> = new Map();
         const processorFns = new Map<InternalDatumPropertyDefinition<K>, ProcessorFn>();
+        const sharedKeyDefs = new Map<InternalDatumPropertyDefinition<K>, InternalDatumPropertyDefinition<K>>();
         let allScopesHaveSameDefs = true;
 
         const initDataDomain = () => {
             // First, create domains for key definitions
             for (const def of keyDefs) {
-                if (def.valueType === 'category') {
-                    dataDomain.set(def, new DiscreteDomain(def.timeDomain === true));
-                } else {
-                    dataDomain.set(def, new ContinuousDomain());
-                }
+                dataDomain.set(def, createKeyDomain(def, domainMode));
             }
 
             // Then, create domains for value definitions (reusing key domains where matching)
@@ -352,6 +372,7 @@ export class DomainManager<D extends object, K extends keyof D & string> {
                     const keyDomain = dataDomain.get(matchingKeyDef);
                     if (keyDomain) {
                         dataDomain.set(def, keyDomain);
+                        sharedKeyDefs.set(def, matchingKeyDef);
                         allScopesHaveSameDefs &&= (def.scopes?.length ?? 0) === scopes.size;
                         continue;
                     }
@@ -407,7 +428,15 @@ export class DomainManager<D extends object, K extends keyof D & string> {
             return getProcessValue(def)(datum, idx, valueScopes);
         }
 
-        return { dataDomain, processValue, getProcessValue, initDataDomain, scopes, allScopesHaveSameDefs };
+        return {
+            dataDomain,
+            processValue,
+            getProcessValue,
+            initDataDomain,
+            scopes,
+            allScopesHaveSameDefs,
+            keyEquivalentValueDefs: keyEquivalentValueDefs(sharedKeyDefs, accessors),
+        };
     }
 
     /**

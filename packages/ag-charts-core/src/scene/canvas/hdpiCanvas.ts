@@ -36,6 +36,10 @@ export class HdpiCanvas {
         // iOS/iPadOS Safari runs out of memory or renders blurry unless width/height are set before
         // getContext; `display: block` stops inline-block layout inflating the height.
         this.element.style.display = 'block';
+        // Stops Chromium applying the page's text spacing, which text measurement ignores. Setting it on the context
+        // instead would force a style recalculation per canvas.
+        this.element.style.setProperty('letter-spacing', 'normal', 'important');
+        this.element.style.setProperty('word-spacing', 'normal', 'important');
         this.element.style.width = (width ?? this.width) + 'px';
         this.element.style.height = (height ?? this.height) + 'px';
         this.element.width = deviceDimension(this.pixelRatio, width ?? this.width);

@@ -4,6 +4,7 @@ import {
     and,
     attachDescription,
     boolean,
+    constant,
     date,
     isObject,
     number,
@@ -15,7 +16,9 @@ import {
     required,
     string,
     textAlign,
+    tooltipRendererResultDefs,
     typeUnion,
+    undocumentedDefs,
 } from 'ag-charts-core';
 
 import {
@@ -25,6 +28,7 @@ import {
     annotationCrossLineAxisLabelDef,
     annotationCrossLineStyleDefs,
     annotationDisjointChannelStyleDefs,
+    annotationEventMarkerStylesDefs,
     annotationFibonacciStylesDefs,
     annotationLineStyleDefs,
     annotationLineTextDefs,
@@ -65,7 +69,6 @@ export function createAnnotationStateDefs(): OptionsDefs<AgAnnotation> {
     // `getState()` also emits the label's `textAlign`, which is not an option.
     const axes = { axisLabel: { ...annotationSelectionAxisLabelDef, textAlign } };
     const textual = { ...point, ...axes, text: string, padding: positiveNumber };
-    const anchoredTextual = { ...textual, x: position, y: position };
 
     const line = { ...annotationLineStyleDefs, ...startEnd, ...axes, text: lineText };
     const crossLine = {
@@ -105,11 +108,17 @@ export function createAnnotationStateDefs(): OptionsDefs<AgAnnotation> {
             text: { ...annotationTextStylesDef, ...textual },
             comment: { ...annotationCommentStylesDefs, ...textual },
             note: { ...annotationNoteStylesDefs, ...textual },
-            'anchored-text': { ...annotationTextStylesDef, ...anchoredTextual },
-            'anchored-note': { ...annotationNoteStylesDefs, ...anchoredTextual },
             callout,
             'arrow-up': { ...annotationShapeStylesDefs, ...point, ...axes },
             'arrow-down': { ...annotationShapeStylesDefs, ...point, ...axes },
+            'event-marker': {
+                ...annotationEventMarkerStylesDefs,
+                x: required(value),
+                y: position,
+                tooltip: or(string, optionsDefs(tooltipRendererResultDefs, 'a tooltip object')),
+                // `getState()` emits it, but an event marker is always read-only.
+                ...undocumentedDefs({ readOnly: constant(true) }),
+            },
             'date-range': { ...measurer, extendAbove: boolean, extendBelow: boolean },
             'price-range': { ...measurer, extendLeft: boolean, extendRight: boolean },
             'date-price-range': measurer,

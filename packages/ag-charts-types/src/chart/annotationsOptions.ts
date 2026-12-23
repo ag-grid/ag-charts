@@ -1,5 +1,6 @@
 import type { AgStateSerializableGroupingValueType, AgStateSerializableValueType } from '../api/stateTypes';
 import type {
+    AgColorType,
     FillOptions,
     LineDashOptions,
     Padding,
@@ -10,7 +11,9 @@ import type {
 } from '../series/cartesian/commonOptions';
 import type { AgToolbarButtonActionEvent, ToolbarButton, ToolbarSwitch } from './buttonOptions';
 import type { AgNumericValue } from './dataValues';
-import type { ContextDefault, CssColor, Opacity, PixelSize, Ratio } from './types';
+import type { AgCssColorOrRef } from './themeParamsOptions';
+import type { AgTooltipRendererResult } from './tooltipOptions';
+import type { AgMarkerShape, AgMarkerShapeFn, ContextDefault, CssColor, Opacity, PixelSize, Ratio } from './types';
 
 // *********
 // * Theme *
@@ -35,8 +38,6 @@ export interface AgAnnotationsThemeableOptions<TContext = ContextDefault> extend
     comment?: AgCommentAnnotationStyles;
     note?: AgNoteAnnotationStyles;
     text?: AgTextAnnotationStyles;
-    'anchored-text'?: AgTextAnnotationStyles;
-    'anchored-note'?: AgNoteAnnotationStyles;
 
     // Shapes
     arrow?: AgLineAnnotationStyles;
@@ -48,6 +49,9 @@ export interface AgAnnotationsThemeableOptions<TContext = ContextDefault> extend
     'price-range'?: AgMeasurerAnnotationStyles;
     'date-price-range'?: AgMeasurerAnnotationStyles;
     'quick-date-price-range'?: AgQuickMeasurerAnnotationStyles;
+
+    // Events
+    'event-marker'?: AgEventMarkerAnnotationStyles;
 }
 
 export interface AgAnnotationAxesButtons extends Toggleable {
@@ -118,9 +122,21 @@ export interface AgCalloutAnnotationStyles extends AgTextAnnotationStyles, Strok
 /** Configuration for comment annotation styling. */
 export interface AgCommentAnnotationStyles extends AgTextAnnotationStyles, StrokeOptions, FillOptions {}
 
-export interface AgNoteAnnotationStyles extends AgTextAnnotationStyles, StrokeOptions, FillOptions {
+export interface AgNoteAnnotationStyles extends AgTextAnnotationStyles {
     /** The fill and stroke for note icon. */
     background?: AgNoteAnnotationBackground;
+    /** The marker drawn at the note's point. */
+    marker?: AgAnnotationMarker;
+    /** @deprecated v15.1.0 Use `marker.fill` instead. */
+    fill?: AgColorType;
+    /** @deprecated v15.1.0 Use `marker.fillOpacity` instead. */
+    fillOpacity?: Opacity;
+    /** @deprecated v15.1.0 Use `marker.stroke` instead. */
+    stroke?: AgCssColorOrRef;
+    /** @deprecated v15.1.0 Use `marker.strokeOpacity` instead. */
+    strokeOpacity?: Opacity;
+    /** @deprecated v15.1.0 Use `marker.strokeWidth` instead. */
+    strokeWidth?: PixelSize;
 }
 
 // Shapes
@@ -205,12 +221,12 @@ export type AgAnnotation =
     | AgCommentAnnotation
     | AgNoteAnnotation
     | AgTextAnnotation
-    | AgAnchoredTextAnnotation
-    | AgAnchoredNoteAnnotation
     // Shapes
     | AgArrowAnnotation
     | AgArrowUpAnnotation
     | AgArrowDownAnnotation
+    // Events
+    | AgEventMarkerAnnotation
     // Measurers
     | AgDateRangeAnnotation
     | AgPriceRangeAnnotation
@@ -357,20 +373,6 @@ export interface AgTextAnnotation extends AgTextAnnotationStyles, AgAnnotationPo
     text: string;
 }
 
-export interface AgAnchoredTextAnnotation extends AgTextAnnotationStyles, AgAnnotationSeriesAreaPoint {
-    /** Configuration for the anchored text annotation. */
-    type: 'anchored-text';
-    /** The text content. */
-    text: string;
-}
-
-export interface AgAnchoredNoteAnnotation extends AgNoteAnnotationStyles, AgAnnotationSeriesAreaPoint {
-    /** Configuration for the anchored note annotation. */
-    type: 'anchored-note';
-    /** The text content. */
-    text: string;
-}
-
 // ********************
 // * Shape Annotations *
 // ********************/
@@ -396,6 +398,26 @@ export interface AgArrowUpAnnotation extends AgArrowMarkAnnotation {
 export interface AgArrowDownAnnotation extends AgArrowMarkAnnotation {
     /** Configuration for the arrow down annotation.*/
     type: 'arrow-down';
+}
+
+// *********************
+// * Event Annotations *
+// *********************/
+
+export interface AgEventMarkerAnnotationStyles extends Visible {
+    /** The marker drawn at the event. */
+    marker?: AgAnnotationMarker;
+}
+
+export interface AgEventMarkerAnnotation extends AgEventMarkerAnnotationStyles {
+    /** Configuration for the event marker annotation. */
+    type: 'event-marker';
+    /** The x-value of the event. */
+    x: AgAnnotationValue;
+    /** The position of the marker's bottom edge, from the bottom of the series area. */
+    y?: AgAnnotationSeriesAreaPosition;
+    /** The content of the tooltip shown when the marker is hovered or focused. */
+    tooltip?: string | AgTooltipRendererResult;
 }
 
 // ************************
@@ -489,6 +511,25 @@ export interface AgChannelAnnotationBackground extends FillOptions {}
 
 /** Configuration for note annotation background. */
 export interface AgNoteAnnotationBackground extends StrokeOptions, FillOptions {}
+
+/** The shape of an annotation marker: `'note'` for the note symbol, or a named marker shape. */
+export type AgAnnotationMarkerShape = 'note' | Exclude<AgMarkerShape, AgMarkerShapeFn>;
+
+/** Configuration for an annotation marker. */
+export interface AgAnnotationMarker extends FillOptions, StrokeOptions, LineDashOptions {
+    /** The shape of the marker. */
+    shape?: AgAnnotationMarkerShape;
+    /** The size of the marker in pixels. */
+    size?: PixelSize;
+    /** A short text drawn in the middle of the marker, such as a single letter. */
+    label?: AgAnnotationMarkerLabel;
+}
+
+/** Configuration for the text drawn in an annotation marker. */
+export interface AgAnnotationMarkerLabel extends TextOptions {
+    /** The text content. */
+    text?: string;
+}
 
 /** The styles of an axis label, which the axis labels of lines and of selected annotations share. */
 export interface AgAnnotationAxisLabelStyles extends FillOptions, StrokeOptions, LineDashOptions, TextOptions {
@@ -631,13 +672,6 @@ export interface AgAnnotationSeriesAreaPosition {
 
 export type AgAnnotationCoordinate = AgAnnotationValue | AgAnnotationSeriesAreaPosition;
 
-export interface AgAnnotationSeriesAreaPoint {
-    /** The x-position of the point. */
-    x: AgAnnotationSeriesAreaPosition;
-    /** The y-position of the point. */
-    y: AgAnnotationSeriesAreaPosition;
-}
-
 // ***********
 // * Toolbar *
 // ***********/
@@ -712,8 +746,6 @@ export type AgAnnotationsToolbarButtonValue =
     | 'comment'
     | 'callout'
     | 'note'
-    | 'anchored-text'
-    | 'anchored-note'
     | 'clear';
 
 export type AgAnnotationsToolbarSwitchValue = 'magnet';

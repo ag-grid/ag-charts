@@ -2980,4 +2980,10 @@ ignore:
             Used in build & dev - not included in final production build
         expires: '2027-03-02T00:00:00.000Z'
         created: 2026-12-06T01:37:38.423Z
+  SNYK-JS-HONO-24357229:
+    - '@angular/cli@21.2.29 > @modelcontextprotocol/sdk@1.26.0 > hono@4.13.5':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-20T01:36:13.430Z
 patch: {}

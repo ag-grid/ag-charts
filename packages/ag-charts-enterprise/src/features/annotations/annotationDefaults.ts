@@ -59,8 +59,6 @@ export class AnnotationDefaults implements MementoOriginator<DefaultsMemento> {
         [AnnotationType.Comment, undefined],
         [AnnotationType.Note, undefined],
         [AnnotationType.Text, undefined],
-        [AnnotationType.AnchoredText, undefined],
-        [AnnotationType.AnchoredNote, undefined],
         [AnnotationType.Arrow, undefined],
         [AnnotationType.Line, undefined],
         [AnnotationType.DisjointChannel, undefined],

@@ -237,7 +237,25 @@ function spanAxisContext(newData: SpanContext, oldData: SpanContext): AxisContex
     const oldDataAxisIndices = getAxisIndices(oldData, axisValues);
     const newDataAxisIndices = getAxisIndices(newData, axisValues);
 
+    // Pairing walks the axis values in span order, so spans drawn right-to-left need them reversed.
+    if (spansRunRightToLeft(newDataAxisIndices) ?? spansRunRightToLeft(oldDataAxisIndices)) {
+        axisValues.reverse();
+        const lastIndex = axisValues.length - 1;
+        for (const indices of [oldDataAxisIndices, newDataAxisIndices]) {
+            for (const spanIndices of indices) {
+                spanIndices.xValue0Index = lastIndex - spanIndices.xValue0Index;
+                spanIndices.xValue1Index = lastIndex - spanIndices.xValue1Index;
+            }
+        }
+    }
+
     return { axisValues, oldDataAxisIndices, newDataAxisIndices };
+}
+
+function spansRunRightToLeft(axisIndices: SpanIndices[]): boolean | undefined {
+    for (const { xValue0Index, xValue1Index } of axisIndices) {
+        if (xValue0Index !== xValue1Index) return xValue0Index > xValue1Index;
+    }
 }
 
 function clipSpan(
@@ -392,8 +410,14 @@ function alignSpanToContainingSpan(
     let endDatum: SpanDatum | undefined;
 
     if (xScale?.type === 'continuous' || xScale?.type === 'log') {
-        startDatum = preData.data.findLast((spanDatum) => toAxisValue(spanDatum.xValue0) <= startXValue0);
-        endDatum = preData.data.find((spanDatum) => toAxisValue(spanDatum.xValue1) >= endXValue1);
+        // Spans follow the data order, so compare in the direction its x values run.
+        const direction = Number(startXValue0) <= Number(endXValue1) ? 1 : -1;
+        startDatum = preData.data.findLast(
+            (spanDatum) => direction * (toAxisValue(spanDatum.xValue0) - Number(startXValue0)) <= 0
+        );
+        endDatum = preData.data.find(
+            (spanDatum) => direction * (toAxisValue(spanDatum.xValue1) - Number(endXValue1)) >= 0
+        );
     } else {
         startDatum = preData.data.find((spanDatum) => toAxisValue(spanDatum.xValue0) === startXValue0);
         endDatum = preData.data.find((spanDatum) => toAxisValue(spanDatum.xValue1) === endXValue1);

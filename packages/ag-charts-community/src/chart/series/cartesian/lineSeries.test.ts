@@ -53,12 +53,14 @@ import {
     axisReflowSpec,
     cartesianChartAssertions,
     compareImageSnapshot,
+    countChartPixels,
     createChart,
     createSceneGeometrySampler,
     deproxy,
     expectAnimatedEndpointsMatchStatic,
     expectMonotonic,
     expectNoAnimation,
+    expectReversedXUpdateMirrored,
     expectSceneTrajectory,
     getAxisScaleDomain,
     getVisibleLabelNodes,
@@ -244,6 +246,102 @@ describe('LineSeries', () => {
     });
 
     const ctx = setupMockCanvas();
+
+    describe('AG-19896 reversed x axis', () => {
+        const frames = spyOnAnimationFrames();
+
+        type Point = { x: number; y: number };
+        const BASE: Point[] = [1, 3, 2, 5, 4, 6].map((y, i) => ({ x: i * 50, y }));
+
+        it('should still draw the series after an animated update with unchanged data', async () => {
+            chart = await createChart({
+                data: BASE,
+                series: [{ type: 'line', xKey: 'x', yKey: 'y', stroke: 'red', marker: { enabled: false } }],
+                axes: {
+                    x: { type: 'number', position: 'bottom', reverse: true },
+                    y: { type: 'number', position: 'left' },
+                },
+            });
+            await frames.runToEnd(chart);
+            const red = [255, 0, 0, 255];
+            const drawn = countChartPixels(chart, red);
+            expect(drawn).toBeGreaterThan(0);
+
+            await chart.updateDelta({ data: BASE.map((d) => ({ ...d })) });
+            await frames.runToEnd(chart);
+
+            expect(countChartPixels(chart, red)).toBe(drawn);
+        });
+
+        const UPDATES = {
+            unchanged: BASE,
+            changed: BASE.map(({ x }, i) => ({ x, y: [4, 2, 5, 1, 6, 3][i] })),
+            inserted: [...BASE, { x: 25, y: 6 }, { x: 175, y: 1 }].sort((a, b) => a.x - b.x),
+            removed: BASE.filter(({ x }) => x !== 50 && x !== 150),
+            truncated: BASE.slice(0, 1),
+        };
+        const X_AXES = {
+            number: { axis: { type: 'number' }, toX: (x: number) => x },
+            log: { axis: { type: 'log' }, toX: (x: number) => x + 10 },
+            time: { axis: { type: 'time' }, toX: (x: number) => new Date(Date.UTC(2020, 0, 1 + x)) },
+            category: { axis: { type: 'category' }, toX: (x: number) => `c${x}` },
+        } as const;
+
+        type MirrorCase = {
+            series: 'line' | 'area';
+            axisType: keyof typeof X_AXES;
+            update: keyof typeof UPDATES;
+            interpolation: 'linear' | 'step' | 'smooth';
+        };
+        const mirrorCase = (
+            series: MirrorCase['series'],
+            axisType: MirrorCase['axisType'],
+            update: MirrorCase['update'],
+            interpolation: MirrorCase['interpolation'] = 'linear'
+        ): MirrorCase => ({ series, axisType, update, interpolation });
+
+        it.each([
+            ...(['number', 'log', 'time', 'category'] as const).flatMap((axisType) =>
+                (['unchanged', 'changed'] as const).map((update) => mirrorCase('line', axisType, update))
+            ),
+            ...(['number', 'log', 'time'] as const).flatMap((axisType) =>
+                (['inserted', 'removed'] as const).map((update) => mirrorCase('line', axisType, update))
+            ),
+            mirrorCase('line', 'number', 'truncated'),
+            mirrorCase('line', 'number', 'inserted', 'step'),
+            mirrorCase('line', 'number', 'inserted', 'smooth'),
+            mirrorCase('area', 'number', 'unchanged'),
+            mirrorCase('area', 'number', 'changed'),
+            mirrorCase('area', 'number', 'inserted'),
+        ])(
+            'should animate $series on a reversed $axisType axis as its mirror image ($update data, $interpolation interpolation)',
+            async ({ series, axisType, update, interpolation }) => {
+                const { axis, toX } = X_AXES[axisType];
+                const toData = (points: Point[]) => points.map(({ x, y }) => ({ x: toX(x), y }));
+                await expectReversedXUpdateMirrored(
+                    frames,
+                    (reverse) =>
+                        createChart({
+                            data: toData(BASE),
+                            series: [
+                                {
+                                    type: series,
+                                    xKey: 'x',
+                                    yKey: 'y',
+                                    marker: { enabled: false },
+                                    interpolation: { type: interpolation },
+                                },
+                            ],
+                            axes: {
+                                x: { ...axis, position: 'bottom', reverse },
+                                y: { type: 'number', position: 'left' },
+                            },
+                        } as AgCartesianChartOptions),
+                    (c) => c.updateDelta({ data: toData(UPDATES[update]) })
+                );
+            }
+        );
+    });
 
     // Frame-trajectory invariants for a path series: the sampler reads back the drawn geometry each frame —
     // bbox extent, `top@<i>` (topmost y at fixed x-stations) and `subpaths` (a stroke gap adds subpaths).

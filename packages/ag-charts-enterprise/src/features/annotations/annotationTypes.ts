@@ -25,13 +25,14 @@ export enum AnnotationType {
     Comment = 'comment',
     Note = 'note',
     Text = 'text',
-    AnchoredText = 'anchored-text',
-    AnchoredNote = 'anchored-note',
 
     // Shapes
     Arrow = 'arrow',
     ArrowUp = 'arrow-up',
     ArrowDown = 'arrow-down',
+
+    // Events
+    EventMarker = 'event-marker',
 
     // Measurers
     DateRange = 'date-range',
@@ -41,12 +42,7 @@ export enum AnnotationType {
 }
 
 type TextualAnnotationType =
-    | AnnotationType.Callout
-    | AnnotationType.Comment
-    | AnnotationType.Note
-    | AnnotationType.Text
-    | AnnotationType.AnchoredText
-    | AnnotationType.AnchoredNote;
+    AnnotationType.Callout | AnnotationType.Comment | AnnotationType.Note | AnnotationType.Text;
 
 type LineAnnotationType =
     AnnotationType.Line | AnnotationType.HorizontalLine | AnnotationType.VerticalLine | AnnotationType.Arrow;

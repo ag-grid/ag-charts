@@ -4,11 +4,16 @@ import type { AgAnnotation, AgCartesianChartOptions, AgChartInstance } from 'ag-
 import {
     clickAction,
     deproxy,
+    differingBytes,
+    dispatchPointerLeaveEvents,
     expectSamePixels,
     getChartAriaLabel,
     getSeriesRect,
+    getTooltipElement,
     hoverAction,
+    isTooltipVisible,
     pressKey,
+    removeHoverExitDelays,
     setupMockCanvas,
     setupMockConsole,
     waitForChartStability,
@@ -291,6 +296,63 @@ describe('Annotations keyboard navigation', () => {
         });
     });
 
+    describe('event markers', () => {
+        const marker = (day: string, label: string): AgAnnotation => ({
+            type: 'event-marker',
+            x: { __type: 'date', value: `2024-${day}` },
+            marker: { label: { text: label } },
+            tooltip: `${label} tooltip`,
+        });
+        const shownTooltip = () =>
+            isTooltipVisible(deproxy(chart)) ? getTooltipElement(deproxy(chart))?.textContent : undefined;
+
+        it('names an event marker by its label, its date and its type', async () => {
+            await prepareChart([marker('07-01', 'E')]);
+
+            expect(items()[0].textContent).toMatch(/^E, [^,]+, Event Marker annotation$/);
+        });
+
+        it('opens no options toolbar for a marker', async () => {
+            await prepareChart([marker('07-01', 'E')]);
+            const state = chart.getState().annotations;
+
+            await openOptions(0);
+            await keyDown(items()[0], ' ');
+
+            expect(toolbarPopover()).toBeNull();
+            expect(activeElement()).toBe(items()[0]);
+            expect(chart.getState().annotations).toEqual(state);
+        });
+
+        it('shows the tooltip of the focused marker, even once the pointer leaves, until Escape is pressed or the focus leaves', async () => {
+            await prepareChart([marker('03-01', 'A'), marker('09-01', 'B')]);
+            const { x, y } = getSeriesRect(chart);
+
+            await hoverAction(x + 5, y + 5)(chart);
+            await focusItem(0);
+            expect(shownTooltip()).toBe('A tooltip');
+
+            removeHoverExitDelays(chart);
+            dispatchPointerLeaveEvents(chart);
+            await waitForChartStability(chart);
+            expect(shownTooltip()).toBe('A tooltip');
+
+            await keyDown(items()[0], 'ArrowDown');
+            expect(shownTooltip()).toBe('B tooltip');
+
+            await keyDown(items()[1], 'Escape');
+            expect(shownTooltip()).toBeUndefined();
+            expect(activeElement()).toBe(items()[1]);
+
+            await keyDown(items()[1], 'ArrowUp');
+            expect(shownTooltip()).toBe('A tooltip');
+
+            items()[0].blur();
+            await waitForChartStability(chart);
+            expect(shownTooltip()).toBeUndefined();
+        });
+    });
+
     describe('an update that stops listing the focused annotation', () => {
         const startStates = [
             { name: 'list item', start: () => focusItem(0) },
@@ -535,6 +597,36 @@ describe('Annotations keyboard navigation', () => {
             expect(items()).toHaveLength(1);
             expect(activeElement()).toBe(items()[0]);
             expect(items()[0].textContent).toBe('60, Horizontal Line annotation');
+        });
+    });
+
+    describe('handle of a selected note whose marker fill is not a colour', () => {
+        const note = (marker: object, handle?: object): AgAnnotation => ({
+            type: 'note',
+            text: 'Note',
+            x: { __type: 'date', value: '2024-07-01' },
+            y: 75,
+            color: 'blue',
+            marker: { fill: { type: 'gradient', colorStops: [{ color: 'gold' }, { color: 'tomato' }] }, ...marker },
+            handle,
+        });
+
+        async function render(annotation: AgAnnotation) {
+            await chart.setState({ ...chart.getState(), annotations: [annotation] });
+            await waitForChartStability(chart);
+            return ctx.snapshot();
+        }
+
+        it.each([
+            ['its marker stroke', { stroke: 'red' }, 'red'],
+            ['its text colour when its marker stroke is the colour of the handle fill', {}, 'blue'],
+        ])('is outlined in %s', async (_, marker, expected) => {
+            await prepareChart([note(marker)]);
+            await openOptions();
+            const actual = ctx.snapshot();
+
+            expectSamePixels(actual, await render(note(marker, { stroke: expected })));
+            expect(differingBytes(actual, await render(note(marker, { stroke: 'lime' })))).toBeGreaterThan(0);
         });
     });
 

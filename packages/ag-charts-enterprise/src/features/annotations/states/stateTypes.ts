@@ -51,6 +51,7 @@ type InteractionEvents = {
         point: ValueDataPoint;
         shiftKey: boolean;
     };
+    leave: undefined;
     keyDown: {
         context: AnnotationContext;
         shiftKey: boolean;
