@@ -194,8 +194,6 @@ interface KnownDefect {
     checks?: C14Check[];
     /** The kinds of invalid value with the defect, whose rows alone skip `checks`; every kind when not given. */
     values?: InvalidKind[];
-    /** C15 goes from the initial load straight to the remove step. */
-    skipC15Update?: true;
     /** C16 compares the series with the number axis labels hidden. */
     hideNumberAxisLabels?: true;
 }
@@ -207,12 +205,6 @@ const KNOWN_DEFECTS: KnownDefect[] = [
         seriesTypes: ['bubble'],
         rows: ['xKey', 'yKey', 'position key'],
         skipRows: true,
-    },
-    {
-        reference: 'AG-19800',
-        defect: 'after an update, overlapping bubbles keep the draw order of the previous data',
-        seriesTypes: ['bubble'],
-        skipC15Update: true,
     },
     {
         reference: 'AG-19804',
@@ -555,14 +547,11 @@ const C15_ANIMATION_END_STATE: FreshConformanceCase = {
         const frames = spyOnAnimationFramesInTest({ runToEndFrameMs: 250 });
         const prepare = (options: SeriesConformanceFixtureOptions) =>
             prepareTestOptions({ ...(withUniqueTotalLabels(withinAnimatableLimit(options)) as AgChartOptions) });
-        const updated = defectsFor(fixture).some((defect) => defect.skipC15Update)
-            ? fixture.options
-            : fixture.alternative;
         const steps = (
             [
                 { step: 'initial', state: fixture.options },
-                { step: 'update', state: updated },
-                { step: 'remove', state: withoutTrailingDatums(updated) },
+                { step: 'update', state: fixture.alternative },
+                { step: 'remove', state: withoutTrailingDatums(fixture.alternative) },
             ] as const
         ).filter(({ state }, index, all) => state !== all[index - 1]?.state);
         const states = steps.map(({ state }) => prepare(state));

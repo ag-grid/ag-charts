@@ -50,7 +50,6 @@ import type { DataModel, DataModelOptions, DatumPropertyDefinition, ProcessedDat
 import { extendDomainToZero, fixNumericExtent } from '../../data/dataModel';
 import {
     animationValidation,
-    createDatumId,
     diff,
     groupAccumulativeValueProperty,
     keyProperty,
@@ -946,11 +945,8 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
             datumSelection.cleanup();
         }
 
-        if (!processedDataIsAnimatable(this.processedData!)) {
-            // Optimised update path, no need to match nodes by id
-            return datumSelection.update(nodeData);
-        }
-        return datumSelection.update(nodeData, undefined, (datum) => createDatumId(datum.xValue));
+        // Matched by index, so the draw order always follows the data order.
+        return datumSelection.update(nodeData);
     }
 
     private static readonly computeNoStylerMarkerStyle: LineNoStylerCompute = (

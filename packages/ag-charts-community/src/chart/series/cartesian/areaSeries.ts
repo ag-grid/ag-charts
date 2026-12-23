@@ -62,7 +62,6 @@ import { extendDomainToZero, fixNumericExtent } from '../../data/dataModel';
 import type { PropertyDefinition } from '../../data/dataModelTypes';
 import {
     animationValidation,
-    createDatumId,
     groupAccumulativeValueProperty,
     keyProperty,
     normaliseGroupTo,
@@ -1542,12 +1541,8 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
             datumSelection.cleanup();
         }
 
-        const data = filterMarkerNodeData(nodeData, this.markerDrawMode);
-        if (!processedDataIsAnimatable(this.processedData!)) {
-            // Optimised update path, no need to match nodes by id
-            return datumSelection.update(data);
-        }
-        return datumSelection.update(data, undefined, (datum) => createDatumId(datum.xValue));
+        // Matched by index, so the draw order always follows the data order.
+        return datumSelection.update(filterMarkerNodeData(nodeData, this.markerDrawMode));
     }
 
     private static readonly computeNoStylerMarkerStyle: AreaNoStylerCompute = (

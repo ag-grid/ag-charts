@@ -946,9 +946,8 @@ export class MapMarkerSeries
     }) {
         const { markerData, markerSelection } = opts;
 
-        return markerSelection.update(markerData, undefined, (datum) =>
-            createDatumId(datum.index, datum.idValue, datum.lonValue, datum.latValue)
-        );
+        // Matched by index, so the draw order always follows the data order.
+        return markerSelection.update(markerData);
     }
 
     protected override itemStyleResolver() {

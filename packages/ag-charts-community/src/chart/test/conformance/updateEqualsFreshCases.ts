@@ -31,7 +31,7 @@ async function expectSameAsFresh(
     updated: AgChartInstance<any>,
     create: FreshCaseContext['create'],
     options: SeriesConformanceFixtureOptions,
-    { theme, paintOrderDiffers = false }: { theme?: ConformanceTheme; paintOrderDiffers?: boolean } = {}
+    { theme }: { theme?: ConformanceTheme } = {}
 ) {
     await waitForChartStability(updated);
     // The state names series by generated ids, which must count from where the updated chart's did.
@@ -40,18 +40,10 @@ async function expectSameAsFresh(
 
     expectSceneSamplesMatch(sceneSampler(updated)(), sceneSampler(fresh)());
     expectNonBlank(canvasImage(fresh));
-    expect(paintsDifferently(updated, fresh), 'the updated chart paints differently').toBe(paintOrderDiffers);
+    expect(paintsDifferently(updated, fresh), 'the updated chart paints differently').toBe(false);
     expect(updated.getState()).toEqual(fresh.getState());
     return fresh;
 }
-
-/**
- * Series types whose markers keep their old paint order after new data, so overlapping markers stack differently from a
- * fresh chart. Each is asserted to still differ, so that the fix fails here until its entry is removed.
- */
-const DATA_SWAP_PAINT_ORDER_FAILURES: Record<string, string> = {
-    bubble: 'AG-19800: bubbleSeries.updateDatumSelection matches markers by datum id and keeps their old z-order',
-};
 
 const C8_DATA_SWAPPED: FreshConformanceCase = {
     name: 'C8 data swapped equals a fresh chart with the new data',
@@ -59,9 +51,7 @@ const C8_DATA_SWAPPED: FreshConformanceCase = {
     run: async ({ fixture, create, update }) => {
         const chart = await create(fixture.options);
         await update(chart, fixture.alternative);
-        await expectSameAsFresh(chart, create, fixture.alternative, {
-            paintOrderDiffers: fixture.seriesType in DATA_SWAP_PAINT_ORDER_FAILURES,
-        });
+        await expectSameAsFresh(chart, create, fixture.alternative);
     },
 };
 
@@ -169,8 +159,6 @@ interface ZoomedDataSwap {
     data: (fixture: SeriesConformanceFixture) => SeriesConformanceFixtureOptions;
     /** What the default `preserveDomain` rule makes of the window, asserted before comparing with a fresh chart. */
     expectZoom: (ratioX: ZoomRatio) => void;
-    /** Whether the new data puts the datums in another order. */
-    reorders: boolean;
     /** Whether the window stays narrower than the full range after the swap. */
     staysZoomed: boolean;
 }
@@ -184,7 +172,6 @@ function zoomedDataSwaps(fixture: SeriesConformanceFixture): Record<string, Zoom
                 expect(end - start, 'the zoomed window is empty').toBeGreaterThan(0);
                 expect(end - start, 'the zoom was reset').toBeLessThan(1);
             },
-            reorders: true,
             staysZoomed: true,
         };
     }
@@ -196,7 +183,6 @@ function zoomedDataSwaps(fixture: SeriesConformanceFixture): Record<string, Zoom
             expectZoom: keepsWindow
                 ? (ratioX) => expect(ratioX, 'a fixed domain keeps the window').toEqual(ZOOMED_IN.ratioX)
                 : (ratioX) => expect(ratioX, 'a window that misses the data resets').toEqual({ start: 0, end: 1 }),
-            reorders: false,
             staysZoomed: keepsWindow,
         };
     }
@@ -222,7 +208,7 @@ export const C11_DATA_SWAPPED_WHILE_ZOOMED: FreshConformanceCase<ZoomedDataSwap>
         ModuleRegistry.hasModule('zoom') &&
         (alternativeChanges !== 'nothing' || xKeyOf(options) != null),
     each: zoomedDataSwaps,
-    run: async ({ fixture, create, update }, { data, expectZoom, reorders, staysZoomed }) => {
+    run: async ({ fixture, create, update }, { data, expectZoom, staysZoomed }) => {
         const chart = await create(withZoom(fixture.options, ZOOMED_IN));
         expect(chart.getState().zoom?.ratioX, 'the chart starts zoomed in').toEqual(ZOOMED_IN.ratioX);
         await update(chart, withZoom(data(fixture)));
@@ -231,9 +217,7 @@ export const C11_DATA_SWAPPED_WHILE_ZOOMED: FreshConformanceCase<ZoomedDataSwap>
         const ratioX = chart.getState().zoom?.ratioX;
         expect(ratioX, 'the state reports the zoom').toBeDefined();
         expectZoom(ratioX!);
-        const fresh = await expectSameAsFresh(chart, create, withZoom(data(fixture), { ratioX }), {
-            paintOrderDiffers: reorders && fixture.seriesType in DATA_SWAP_PAINT_ORDER_FAILURES,
-        });
+        const fresh = await expectSameAsFresh(chart, create, withZoom(data(fixture), { ratioX }));
 
         // Pixels, not the scene sample, which records some paths (map lines) without their extent.
         const unzoomed = await create(withZoom(data(fixture)));

@@ -139,7 +139,6 @@ const {
     HighlightState,
     AggregationManager,
     resetMarkerSelectionsDirect,
-    createDatumId,
     visibleRangeIndices,
 } = _ModuleSupport;
 
@@ -1274,14 +1273,8 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
             resolvedNodeData = [];
         }
 
-        if (!processedDataIsAnimatable(this.processedData!)) {
-            // Optimised update path, no need to match nodes by id
-            return datumSelection.update(resolvedNodeData);
-        }
-        // Use xValue + itemType as unique ID since there are two markers per data point
-        return datumSelection.update(resolvedNodeData, undefined, (datum) =>
-            createDatumId(datum.xValue, datum.itemType)
-        );
+        // Matched by index, so the draw order always follows the data order.
+        return datumSelection.update(resolvedNodeData);
     }
 
     private static readonly keyByItemType = (datum: RangeAreaMarkerDatum): string => datum.itemType;
