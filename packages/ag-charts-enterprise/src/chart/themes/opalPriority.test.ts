@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { _ModuleSupport } from 'ag-charts-community';
 import { setupMockConsole } from 'ag-charts-community-test';
-import type { AgChartOptions, AgChartTheme, AgChartThemeName, AgThemeOverrides } from 'ag-charts-types';
+import type { AgChartTheme, AgChartThemeName, AgThemeOverrides } from 'ag-charts-types';
 
 import { getStockData } from '../../preset/test/stockData';
 import { setupEnterpriseModules } from '../../setup';
+import { resolveChartOptions } from '../../test/seriesHelpers';
 
 setupEnterpriseModules();
 
@@ -16,16 +16,8 @@ const DATA = [
 
 type PresetType = 'price-volume' | 'quadrant';
 
-function createOptions(options: object, theme: AgChartTheme | AgChartThemeName, presetType?: PresetType) {
-    // `processedOptions` is typed from the `{}` overrides, which declare none of the options read here.
-    return new _ModuleSupport.ChartOptions(
-        { ...options, theme } as AgChartOptions,
-        {} as AgChartOptions,
-        {},
-        {},
-        presetType == null ? {} : { presetType }
-    ) as unknown as { processedOptions: Record<string, any>; annotationThemes: Record<string, any> };
-}
+const createOptions = (options: object, theme: AgChartTheme | AgChartThemeName, presetType?: PresetType) =>
+    resolveChartOptions({ ...options, theme }, presetType);
 
 const resolve = (...args: Parameters<typeof createOptions>) => createOptions(...args).processedOptions;
 
@@ -79,6 +71,7 @@ describe.each(['ag-opal', 'ag-opal-dark'] as const)('%s option priority', (theme
 
         expect(series[0].node.labels[0]).toMatchObject({
             key: 'name',
+            enabled: true,
             fontSize: 14,
             fontFamily: expect.any(String),
             color: expect.any(String),
@@ -98,18 +91,13 @@ describe.each(['ag-opal', 'ag-opal-dark'] as const)('%s option priority', (theme
         expect(fillOpacity({ [type]: { series: { fillOpacity: 0.3 } } })).toBe(0.3);
     });
 
-    it('sizes the navigator handles of a financial chart through the theme', () => {
-        const handleHeights = (themeName: AgChartThemeName) => {
-            const { minHandle, maxHandle } = resolve(
-                { data: getStockData(), navigator: true },
-                themeName,
-                'price-volume'
-            ).navigator;
-            return [minHandle.height, maxHandle.height];
-        };
+    it('always shows the zoom buttons unless the user asks otherwise', () => {
+        const visible = (overrides: AgThemeOverrides) =>
+            resolve({ ...chartOf('line'), zoom: { enabled: true } }, withOverrides(theme, overrides)).zoom.buttons
+                .visible;
 
-        expect(handleHeights(theme)).toEqual([24, 24]);
-        expect(handleHeights('ag-default')).toEqual([46, 46]);
+        expect(visible({})).toBe('always');
+        expect(visible({ common: { zoom: { buttons: { visible: 'hover' } } } })).toBe('hover');
     });
 
     it.each([
@@ -133,15 +121,37 @@ describe.each(['ag-opal', 'ag-opal-dark'] as const)('%s option priority', (theme
     });
 });
 
+describe('financial navigator handles', () => {
+    setupMockConsole();
+
+    it.each([
+        ['ag-default', 46],
+        ['ag-opal', 24],
+        ['ag-opal-dark', 24],
+        ['ag-opal-financial', 24],
+        ['ag-opal-financial-dark', 24],
+    ] as const)('are sized through the parameters of %s', (theme, height) => {
+        const { minHandle, maxHandle } = resolve(
+            { data: getStockData(), navigator: true },
+            theme,
+            'price-volume'
+        ).navigator;
+
+        expect([minHandle.height, maxHandle.height]).toEqual([height, height]);
+    });
+});
+
 describe('annotation shading', () => {
     setupMockConsole();
 
     it.each([
-        ['ag-opal-dark', [0.075, 0.15, 0.2]],
-        ['ag-opal-financial-dark', [0.25, 0.3, 0.25]],
-    ] as const)('takes its opacities from the parameters of %s, below user overrides', (theme, expected) => {
+        ['ag-opal-dark', undefined, [0.075, 0.15, 0.2]],
+        ['ag-opal-financial-dark', undefined, [0.25, 0.3, 0.25]],
+        ['ag-opal-financial-dark', 'price-volume', [0.25, 0.3, 0.25]],
+    ] as const)('takes its opacities from %s with preset %s, below user overrides', (theme, preset, expected) => {
+        const options = preset == null ? chartOf('line') : { data: getStockData() };
         const opacities = (overrides: AgThemeOverrides) => {
-            const themes = createOptions(chartOf('line'), withOverrides(theme, overrides)).annotationThemes;
+            const themes = createOptions(options, withOverrides(theme, overrides), preset).annotationThemes;
             return [
                 themes.line.axisShading.fillOpacity,
                 themes['fibonacci-retracement'].fillOpacity,

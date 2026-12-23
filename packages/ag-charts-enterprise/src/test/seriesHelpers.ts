@@ -1,17 +1,19 @@
-import type { AgChartOptions } from 'ag-charts-community';
 import { _ModuleSupport } from 'ag-charts-community';
+
+interface ResolvedChartOptions {
+    processedOptions: Record<string, any>;
+    annotationThemes: Record<string, any>;
+}
+
+/** The chart options as the options pipeline resolves them, optionally through a preset. */
+export function resolveChartOptions(options: object, presetType?: string): ResolvedChartOptions {
+    return new _ModuleSupport.ChartOptions(options, {}, {}, {}, presetType == null ? {} : { presetType });
+}
 
 /** The series options as the options pipeline resolves them, with the theme and module defaults applied. */
 export function resolveSeries(series: object, theme?: object): Record<string, any> {
-    const options = { series: [series], ...(theme == null ? {} : { theme }) } as unknown as AgChartOptions;
-    const { processedOptions } = new _ModuleSupport.ChartOptions(
-        options,
-        {} as AgChartOptions,
-        {},
-        {},
-        {}
-    ) as unknown as { processedOptions: { series: Record<string, any>[] } };
-    return processedOptions.series[0];
+    const options = { series: [series], ...(theme == null ? {} : { theme }) };
+    return resolveChartOptions(options).processedOptions.series[0];
 }
 
 /** Label collision options letting labels spill past the series area, for fixtures with points on its edges. */

@@ -1256,7 +1256,7 @@ function applyPaddingOperation(graph: OptionsGraphInterface, vertex: VertexInter
     const overrideOption =
         graph.dangerouslyGetThemeOverride(pathArray) ?? graph.dangerouslyGetThemeOverride(withoutIndices(pathArray));
 
-    // The theme's sides share the default's edge, where the first added wins, so they go in first.
+    // Must precede the default's sides: the first value added to an edge wins.
     const themeValue =
         themeValueVertex == null ? undefined : expandPaddingValue(graph.resolveVertexValue(vertex, themeValueVertex));
     if (themeValue) {
@@ -1670,6 +1670,11 @@ export function isOperation(value: unknown): value is Operation {
 function operationKey(value: PlainObject): Operation | undefined {
     const [key] = Object.keys(value);
     return isOperation(key) ? key : undefined;
+}
+
+/** The `common` theme options that apply to a chart of the given type. */
+export function commonThemeOptions(common: PlainObject = {}, chartType?: string): PlainObject {
+    return chartType === 'cartesian' ? common : without(common, ['zoom', 'navigator']);
 }
 
 function isValueObject(value: unknown): value is PlainObject {

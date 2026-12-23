@@ -41,7 +41,7 @@ import type {
 } from 'ag-charts-types';
 
 import { type PaletteType, paletteType } from '../../module/coreModulesTypes';
-import { mergeThemeValues } from '../../module/optionsGraphOperations';
+import { commonThemeOptions, mergeThemeValues } from '../../module/optionsGraphOperations';
 import { DEFAULT_FILLS, DEFAULT_STROKES, type DefaultColors } from './defaultColors';
 
 // If this changes, update plugins/ag-charts-generate-chart-thumbnail/src/executors/generate/generator/constants.ts
@@ -453,10 +453,9 @@ export class ChartTheme {
             );
             applyAxisTemplates(defaults, chartType);
 
-            const { common } = themeTemplate;
             const themeValues = mergeDefaultsShallowOperations(
                 seriesType == null || isPresetOverridesType(seriesType) ? undefined : themeTemplate[seriesType],
-                common != null && chartType !== 'cartesian' ? without(common, ['zoom', 'navigator']) : common
+                commonThemeOptions(themeTemplate.common, chartType)
             );
 
             return mergeDefaultsShallowOperations(
@@ -494,10 +493,7 @@ export class ChartTheme {
         return { config, chartDefaults };
     }
 
-    /**
-     * The theme's own option values, which take priority over the series and module defaults, but not over a preset's
-     * values or the user's overrides. They are cached per class, so they must not depend on the instance's options.
-     */
+    /** The theme's own option values. Cached per class, so they must not depend on the instance's options. */
     protected getThemeTemplate(): WithThemeParams<AgThemeOverrides> {
         return {};
     }
