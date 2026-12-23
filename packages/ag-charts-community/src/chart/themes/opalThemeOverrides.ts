@@ -8,6 +8,7 @@ import {
     SAFE_FILL_OPERATION,
     TRANSLUCENT_THEME_HIGHLIGHT_DRAWING_MODE,
     fillSolidDefaults,
+    getSequentialColors,
     safeFillOperation,
 } from 'ag-charts-core';
 import type {
@@ -122,7 +123,6 @@ const HAS_COLOR_KEY: Operation = { $path: './colorKey' };
 // A colour scale fills each marker by value at full opacity, so a tint would misrepresent it.
 const MAP_MARKER_FILL_OPACITY: Operation = { $if: [HAS_COLOR_KEY, 1, SOLID_FILL_OPACITY] };
 const MAP_MARKER = {
-    ...SOLID_MARKER,
     fill: safeFillOperation('$mapPalette'),
     fillOpacity: MAP_MARKER_FILL_OPACITY,
     size: POINT_MARKER_SIZE,
@@ -148,6 +148,8 @@ const NAVIGATOR_HANDLE = { width: CONTROL_TARGET_SIZE, height: CONTROL_TARGET_SI
 // Outlines each filled shape in its series colour, which meets 3:1 against the background.
 const STROKE = { strokeWidth: 1 };
 
+const AREA_LEGEND = { item: { showSeriesStroke: false, marker: STROKE } };
+
 // Matches the stroke width Opal uses elsewhere (line, ohlc, candlestick, gauges).
 const ERROR_BAR = { strokeWidth: 2 };
 
@@ -155,6 +157,12 @@ const BACKGROUND_STROKE: Operation = { $ref: 'chartBackgroundColor' };
 const SEPARATOR_PRIMARY: Operation = { $foregroundBackgroundMix: 0.8 };
 const SEPARATOR_SECONDARY: Operation = { $foregroundBackgroundMix: 0.5 };
 const SEPARATOR_TERTIARY: Operation = { $foregroundBackgroundMix: 0.2 };
+
+const GAUGE = {
+    bar: { strokeWidth: 2, stroke: SEPARATOR_PRIMARY },
+    scale: { fill: { $foregroundBackgroundMix: 0.1 }, stroke: SEPARATOR_SECONDARY, ...STROKE },
+    targets: { size: TARGET_MARKER_SIZE },
+};
 
 // Nightingale strokes in the background colour by default, which leaves no outline against it.
 const NIGHTINGALE_STROKE = { ...STROKE, stroke: { $palette: 'stroke' } satisfies Operation };
@@ -319,18 +327,18 @@ export const OPAL_THEME_TEMPLATE: WithThemeParams<AgThemeOverrides> = {
                 shape: areaLegendMarkerShape({ $path: './enabled' }),
             },
         },
-        legend: { item: { showSeriesStroke: false, marker: { ...STROKE } } },
+        legend: AREA_LEGEND,
     },
     scatter: { series: { ...SCATTER_MARKER, errorBar: ERROR_BAR } },
     bubble: { series: { ...OVERLAP_FILL, minSize: POINT_MARKER_SIZE } },
     'range-area': {
         series: { ...OVERLAP_FILL, marker: RANGE_AREA_MARKER, ...STROKE, ...SOLID_LINE_DASH },
-        legend: { item: { showSeriesStroke: false, marker: { ...STROKE } } },
+        legend: AREA_LEGEND,
     },
     'radar-line': { series: { marker: { ...SOLID_MARKER, size: LINE_MARKER_SIZE } } },
     'radar-area': {
         series: { ...OVERLAP_FILL, marker: RADAR_AREA_MARKER, ...STROKE, ...SOLID_LINE_DASH },
-        legend: { item: { showSeriesStroke: false, marker: { ...STROKE } } },
+        legend: AREA_LEGEND,
     },
     bar: { series: { ...STROKE, errorBar: { ...ERROR_BAR, cap: { lengthRatio: 0.4 } } } },
     'range-bar': { series: STROKE },
@@ -391,16 +399,8 @@ export const OPAL_THEME_TEMPLATE: WithThemeParams<AgThemeOverrides> = {
         },
     },
     pyramid: { series: STROKE },
-    'radial-gauge': {
-        bar: { strokeWidth: 2, stroke: SEPARATOR_PRIMARY },
-        scale: { fill: { $foregroundBackgroundMix: 0.1 }, stroke: SEPARATOR_SECONDARY, ...STROKE },
-        targets: { size: TARGET_MARKER_SIZE },
-    },
-    'linear-gauge': {
-        bar: { strokeWidth: 2, stroke: SEPARATOR_PRIMARY },
-        scale: { fill: { $foregroundBackgroundMix: 0.1 }, stroke: SEPARATOR_SECONDARY, ...STROKE },
-        targets: { size: TARGET_MARKER_SIZE },
-    },
+    'radial-gauge': GAUGE,
+    'linear-gauge': GAUGE,
     hlc: {
         series: {
             marker: { size: LINE_MARKER_SIZE },
@@ -458,8 +458,38 @@ export const OPAL_THEME_TEMPLATE: WithThemeParams<AgThemeOverrides> = {
     },
 };
 
+type OpalSemanticColor = 'BLUE' | 'RED' | 'GRAY';
+
 export function mixHexColors(color: string, towards: string, ratio: number) {
     return Color.mix(Color.fromHexString(color), Color.fromHexString(towards), ratio).toHexString();
+}
+
+/** The default colours that light and dark derive from their own fills, strokes and background in the same way. */
+export function opalDefaultColors<
+    F extends Record<OpalSemanticColor | 'YELLOW', string>,
+    S extends Record<OpalSemanticColor, string>,
+>(fills: F, strokes: S, background: string) {
+    const up = { fill: fills.BLUE, stroke: strokes.BLUE };
+    const down = { fill: fills.RED, stroke: strokes.RED };
+    const neutral = { fill: fills.GRAY, stroke: strokes.GRAY };
+    const backgroundRatios = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9];
+    return {
+        fills,
+        fillsFallback: Object.values<string>(fills),
+        strokes,
+        sequentialColors: getSequentialColors(fills),
+        secondDivergingColors: [mixHexColors(fills.YELLOW, background, 0.4), fills.BLUE],
+        secondSequentialColors: [
+            fills.BLUE,
+            ...backgroundRatios.map((ratio) => mixHexColors(fills.BLUE, background, ratio)),
+        ],
+        up,
+        down,
+        neutral,
+        altUp: up,
+        altDown: down,
+        altNeutral: neutral,
+    };
 }
 
 const CONTROL_BORDER_WIDTH = 2;
@@ -523,4 +553,10 @@ export const OPAL_THEME_PARAMETERS = {
     axisTitleColor: { $ref: 'subtleTextColor' },
     axisTitleFontWeight: 500,
     navigatorHandleBorder: { color: SEPARATOR_PRIMARY, width: CONTROL_BORDER_WIDTH },
+} satisfies Partial<WithThemeParams<AgChartAllThemeParams>>;
+
+export const OPAL_FINANCIAL_THEME_PARAMETERS = {
+    chartPadding: 0,
+    captionLayoutStyle: 'overlay',
+    captionAlignment: 'left',
 } satisfies Partial<WithThemeParams<AgChartAllThemeParams>>;

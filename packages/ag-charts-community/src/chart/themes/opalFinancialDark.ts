@@ -2,6 +2,7 @@ import type { AgChartAllThemeParams, AgChartPrivateThemeParams, WithThemeParams 
 
 import type { ThemeParamDefaults } from './chartTheme';
 import { OpalDark } from './opalDark';
+import { OPAL_FINANCIAL_THEME_PARAMETERS } from './opalThemeOverrides';
 
 export class OpalFinancialDark extends OpalDark {
     override getDefaultColors() {
@@ -24,9 +25,7 @@ export class OpalFinancialDark extends OpalDark {
     override getThemeParameters(): ThemeParamDefaults<WithThemeParams<AgChartAllThemeParams>> {
         return {
             ...super.getThemeParameters(),
-            chartPadding: 0,
-            captionLayoutStyle: 'overlay',
-            captionAlignment: 'left',
+            ...OPAL_FINANCIAL_THEME_PARAMETERS,
         };
     }
 }

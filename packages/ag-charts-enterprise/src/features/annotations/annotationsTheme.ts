@@ -317,8 +317,7 @@ export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = 
         ...text,
         color: { $ref: 'textColor' },
         handle: { ...handle },
-        fill: { $ref: 'foregroundColor' },
-        fillOpacity: { $ref: 'annotationShadingOpacity' },
+        ...background,
     },
     comment: {
         ...axes,

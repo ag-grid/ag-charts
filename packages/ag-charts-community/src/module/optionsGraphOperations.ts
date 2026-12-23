@@ -1672,13 +1672,13 @@ function operationKey(value: PlainObject): Operation | undefined {
     return isOperation(key) ? key : undefined;
 }
 
+function isValueObject(value: unknown): value is PlainObject {
+    return isPlainObject(value) && operationKey(value) == null;
+}
+
 /** The `common` theme options that apply to a chart of the given type. */
 export function commonThemeOptions(common: PlainObject = {}, chartType?: string): PlainObject {
     return chartType === 'cartesian' ? common : without(common, ['zoom', 'navigator']);
-}
-
-function isValueObject(value: unknown): value is PlainObject {
-    return isPlainObject(value) && operationKey(value) == null;
 }
 
 /** Merges a theme's own values over the series and module defaults, by each operation's `themeValue` rule. */
