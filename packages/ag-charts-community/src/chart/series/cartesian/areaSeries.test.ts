@@ -17,6 +17,7 @@ import type {
 } from 'ag-charts-types';
 
 import { AgCharts } from '../../../api/agCharts';
+import { getAxisDomain } from '../../test/axisAccessors';
 import { buildLogAxisTestCase } from '../../test/axisTestCases';
 import {
     BIG,
@@ -3867,8 +3868,7 @@ describe('AreaSeries', () => {
   ],
 ]
 `);
-            const yAxis = deproxy(chart).axes.find((a: any) => a.direction === ChartAxisDirection.Y);
-            expect(yAxis!.dataDomain.domain).toEqual([0, 30]);
+            expect(getAxisDomain(chart, 'left')).toEqual([0, 30]);
         });
     });
 

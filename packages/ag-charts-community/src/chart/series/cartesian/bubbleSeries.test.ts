@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ChartAxisDirection } from 'ag-charts-core';
 import type {
     AgBubbleSeriesItemStylerParams,
     AgBubbleSeriesStylerParams,
@@ -15,6 +14,7 @@ import type {
 } from 'ag-charts-types';
 
 import { AgCharts } from '../../../api/agCharts';
+import { getAxisDomain } from '../../test/axisAccessors';
 import {
     BIG,
     HIGH_VOLUME_COUNT,
@@ -1748,8 +1748,7 @@ describe('BubbleSeries', () => {
   ],
 ]
 `);
-            const yAxis = deproxy(chart).axes.find((a: any) => a.direction === ChartAxisDirection.Y);
-            expect(yAxis!.dataDomain.domain).toEqual([1, 3]);
+            expect(getAxisDomain(chart, 'left')).toEqual([1, 3]);
         });
     });
 
