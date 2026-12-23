@@ -20,7 +20,8 @@ import { DiscreteTimeScale, type UniformityCheck } from './discreteTimeScale';
 
 const APPROXIMATE_THRESHOLD = 1000;
 
-const MAX_BANDS = 50e6; // Max array length is ~4bn
+// Hard memory ceiling on built bands, kept above the ~1M supported-datum floor.
+const MAX_BANDS = 5e6;
 
 export class UnitTimeScale extends DiscreteTimeScale {
     static override is(value: unknown): value is UnitTimeScale {

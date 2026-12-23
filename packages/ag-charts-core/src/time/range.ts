@@ -192,6 +192,25 @@ export function intervalRange(
     return values;
 }
 
+export function intervalRangeEndpoints(
+    interval: AgTimeInterval | AgTimeIntervalUnit,
+    start: Date,
+    stop: Date,
+    params?: RangeParams
+): [Date, Date] | undefined {
+    const {
+        range: [e0, e1],
+        unit,
+        step,
+        utc,
+        offset,
+    } = rangeData(interval, start, stop, params);
+
+    if (Number.isNaN(e0) || Number.isNaN(e1) || e1 <= e0) return undefined;
+
+    return [decode(e0, unit, step, utc, offset), decode(e1, unit, step, utc, offset)];
+}
+
 export interface IntervalRangeNumericResult {
     /** Encoded band values (not timestamps - internal encoding) */
     encodedValues: number[];
