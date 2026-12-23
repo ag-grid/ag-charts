@@ -1046,8 +1046,10 @@ enum TransformOperation {
 const transformOperations: Record<TransformOperation, TransformOperationDefinition> = {
     $apply: {
         resolve: applyOperation,
-        themeValue: (value, [object, ...rest], merge) =>
-            isValueObject(value) ? [merge(value, object), ...rest] : undefined,
+        themeValue: (value, [object, ...rest], merge) => {
+            const themeObject = isPlainObject(value) && '$apply' in value ? value.$apply : value;
+            return isValueObject(themeObject) ? [merge(themeObject, object), ...rest] : undefined;
+        },
     },
     $applyCycle: {
         resolve: applyCycleOperation,
@@ -1694,7 +1696,8 @@ function mergeThemeValue(value: unknown, defaultValue: unknown): unknown {
     }
 
     if (!isTransformOperation(operation)) return value;
-    if (isPlainObject(value) && operationKey(value) === operation) return value;
+    if (operation !== TransformOperation.Apply && isPlainObject(value) && operationKey(value) === operation)
+        return value;
 
     const { themeValue } = transformOperations[operation];
     if (themeValue === 'replace') return value;

@@ -2701,6 +2701,13 @@ describe('OptionsGraph', () => {
                 [{ a: 5 }],
                 [{ a: 5, b: { c: 2, d: 1 } }],
             ],
+            [
+                '$apply with another $apply',
+                { $apply: { a: 1, b: { c: 1, d: 1 } } },
+                { $apply: { b: { c: 2 } } },
+                [{ a: 5 }],
+                [{ a: 5, b: { c: 2, d: 1 } }],
+            ],
             ['$applyCycle', { $applyCycle: [['x']] }, ['y', 'z'], undefined, ['y', 'z']],
             ['$applyLineDash', { $applyLineDash: [[], 1] }, [4, 2], undefined, [4, 2]],
             ['$applyLineDash with a named dash', { $applyLineDash: [[4, 2], 1] }, 'solid', undefined, []],

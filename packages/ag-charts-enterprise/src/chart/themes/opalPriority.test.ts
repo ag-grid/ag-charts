@@ -68,6 +68,24 @@ describe.each(['ag-opal', 'ag-opal-dark'] as const)('%s option priority', (theme
         expect(resolvedAxes.x.crossLines[0]).toMatchObject({ enabled: true, strokeWidth: expect.any(Number) });
     });
 
+    it('sizes organization labels without losing the rest of their defaults', () => {
+        const { series } = resolve(
+            {
+                data: [{ id: 'a', name: 'A' }],
+                series: [{ type: 'organization', idKey: 'id', node: { labels: [{ key: 'name' }] } }],
+            },
+            theme
+        );
+
+        expect(series[0].node.labels[0]).toMatchObject({
+            key: 'name',
+            fontSize: 14,
+            fontFamily: expect.any(String),
+            color: expect.any(String),
+            padding: { top: expect.any(Number) },
+        });
+    });
+
     it.each([
         ['scatter', {}],
         ['bubble', { sizeKey: 'size' }],
