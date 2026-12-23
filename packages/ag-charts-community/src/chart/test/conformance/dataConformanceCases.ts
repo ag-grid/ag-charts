@@ -194,8 +194,6 @@ interface KnownDefect {
     values?: InvalidKind[];
     /** C15 goes from the initial load straight to the remove step. */
     skipC15Update?: true;
-    /** C16 compares the series with the number axis labels hidden. */
-    hideNumberAxisLabels?: true;
 }
 
 const KNOWN_DEFECTS: KnownDefect[] = [
@@ -204,12 +202,6 @@ const KNOWN_DEFECTS: KnownDefect[] = [
         defect: 'after an update, overlapping bubbles keep the draw order of the previous data',
         seriesTypes: ['bubble'],
         skipC15Update: true,
-    },
-    {
-        reference: 'AG-19804',
-        defect: 'a number axis formats bigint ticks with grouping separators and number ticks without',
-        seriesTypes: ['area', 'bar'],
-        hideNumberAxisLabels: true,
     },
     {
         reference: 'AG-19818',
@@ -621,11 +613,14 @@ function keysWithoutDistinctValues(options: SeriesConformanceFixtureOptions): st
 // time axes, polar without and with axes, hierarchy, flow and map.
 const C16_SERIES_TYPES = new Set(['bar', 'scatter', 'area', 'pie', 'radar-line', 'sunburst', 'sankey', 'map-marker']);
 
+// Intended: with no format, a number axis groups the digits of bigint ticks but not of number ticks.
+const C16_HIDDEN_NUMBER_AXIS_LABELS = new Set(['area', 'bar']);
+
 const C16_BIGINT_DATA: FreshConformanceCase = {
     name: 'C16 bigint data renders the same pixels as the same data as numbers',
     applies: (fixture) => hasDatasets(fixture) && C16_SERIES_TYPES.has(fixture.seriesType),
     run: async ({ fixture, canvas, create, update }: FreshCaseContext) => {
-        const options = defectsFor(fixture).some((defect) => defect.hideNumberAxisLabels)
+        const options = C16_HIDDEN_NUMBER_AXIS_LABELS.has(fixture.seriesType)
             ? withoutNumberAxisLabels(fixture.options)
             : fixture.options;
         const numbers = integerData(options, (value) => value);

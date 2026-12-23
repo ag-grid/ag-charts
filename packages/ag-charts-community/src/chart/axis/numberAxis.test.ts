@@ -4,6 +4,7 @@ import type { AgCartesianChartOptions, AgChartInstance } from 'ag-charts-types';
 
 import { getAxisDomain, getAxisLabelTexts } from '../test/axisAccessors';
 import { expectPixelIdenticalAcrossUpdate } from '../test/bigintExamples';
+import { getVisibleLabelTextNodes } from '../test/communitySeriesAccessors';
 import {
     createChart,
     expectWarningMessages,
@@ -83,6 +84,21 @@ describe('NumberAxis BigInt labels', () => {
 
         // The custom formatter returns the bigint verbatim, so labels are plain digit strings (no grouping).
         expect(getAxisLabelTexts(chart, 'left')).toContain('1000000000000000000000');
+    });
+
+    it('applies a format to bigint axis and series labels', async () => {
+        chart = await createChart({
+            data: [
+                { quarter: 'Q1', revenue: 3_000_000n },
+                { quarter: 'Q2', revenue: 6_000_000n },
+                { quarter: 'Q3', revenue: 9_000_000n },
+            ],
+            series: [{ type: 'bar', xKey: 'quarter', yKey: 'revenue', label: { enabled: true, format: '~s' } }],
+            axes: { y: { type: 'number', label: { format: '~s' } } },
+        });
+
+        expect(getAxisLabelTexts(chart, 'left').at(-1)).toBe('10M');
+        expect(getVisibleLabelTextNodes(chart).map((node) => node.text)).toEqual(['3M', '6M', '9M']);
     });
 });
 
