@@ -6,13 +6,10 @@ import type { SceneTextOwner } from '../sceneTextBoxes';
  */
 const DEFECTS = {
     bottomAxisTitle: 'AG-19807: the bottom axis title is drawn below the chart',
-    bottomAxisTitleWrapped:
-        'AG-19807: the bottom axis title is drawn below the chart, wrapped to a few characters per line (AG-19803)',
     leftAxisTitle: 'AG-19808: the rotated left axis title runs past the bottom of the chart',
     bottomTickLabels: 'AG-19809: the bottom axis tick labels are drawn below the chart',
     footnote: 'AG-19810: the footnote is drawn past the bottom of the chart',
     subtitle: 'F-25: the subtitle is drawn past the bottom of the chart',
-    leftAxisTitleWrap: 'AG-19803: the left axis title wraps to a few characters per line and runs off the left edge',
     gaugeScaleLabels: 'F-1: the linear gauge scale labels are drawn past the left edge of the chart',
     polarAngleLabel: 'F-2: the polar angle axis label is drawn past the top of the chart',
     sankeyNodeLabel: 'F-3: the sankey node label is drawn past the bottom of the chart',
@@ -76,12 +73,12 @@ export const KNOWN_TEXT_OVERFLOWS: Record<string, Record<string, KnownTextOverfl
     },
     bar: {
         '150x100': [bottomTitle('bottom', 'bottomAxisTitle')],
-        '80x60': [bottomTitle('bottom', 'bottomAxisTitleWrapped'), tickLabelsBelow, footnoteBelow],
+        '80x60': [bottomTitle('bottom', 'bottomAxisTitle'), tickLabelsBelow, footnoteBelow],
     },
     bubble: {
         '150x100': [bottomTitle('bottom', 'bottomAxisTitle')],
         '80x60': [
-            bottomTitle('bottom', 'bottomAxisTitleWrapped'),
+            bottomTitle('bottom', 'bottomAxisTitle'),
             leftTitle('bottom', 'leftAxisTitle'),
             tickLabelsBelow,
             footnoteBelow,
@@ -91,7 +88,7 @@ export const KNOWN_TEXT_OVERFLOWS: Record<string, Record<string, KnownTextOverfl
     histogram: {
         '150x100': [bottomTitle('bottom', 'bottomAxisTitle'), leftTitle('bottom', 'leftAxisTitle'), tickLabelsBelow],
         '80x60': [
-            bottomTitle('bottom', 'bottomAxisTitleWrapped'),
+            bottomTitle('bottom', 'bottomAxisTitle'),
             leftTitle('bottom', 'leftAxisTitle'),
             tickLabelsBelow,
             footnoteBelow,
@@ -99,16 +96,14 @@ export const KNOWN_TEXT_OVERFLOWS: Record<string, Record<string, KnownTextOverfl
         ],
     },
     line: {
-        '300x200': [leftTitle('left', 'leftAxisTitleWrap')],
         '150x100': [bottomTitle('bottom', 'bottomAxisTitle'), leftTitle('bottom', 'leftAxisTitle')],
-        '80x60': [bottomTitle('bottom', 'bottomAxisTitleWrapped'), leftTitle('bottom', 'leftAxisTitle'), footnoteBelow],
+        '80x60': [bottomTitle('bottom', 'bottomAxisTitle'), leftTitle('bottom', 'leftAxisTitle'), footnoteBelow],
     },
     pie: { '80x60': [footnoteBelow] },
     scatter: {
-        '300x200': [leftTitle('left', 'leftAxisTitleWrap')],
         '150x100': [bottomTitle('bottom', 'bottomAxisTitle'), leftTitle('bottom', 'leftAxisTitle')],
         '80x60': [
-            bottomTitle('bottom', 'bottomAxisTitleWrapped'),
+            bottomTitle('bottom', 'bottomAxisTitle'),
             leftTitle('bottom', 'leftAxisTitle'),
             tickLabelsBelow,
             footnoteBelow,

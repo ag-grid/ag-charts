@@ -100,7 +100,7 @@ export interface AgAxisCaptionOptions {
      * - `'on-space'` will only wrap on white space: spaces, tabs and zero-width spaces (`\u200B`), never a non-breaking space (`\u00A0`). If there is no possibility to wrap a line on space and satisfy the `maxWidth`, the text will be truncated.
      * - `'never'` disables text wrapping.
      *
-     * Default: `'always'`
+     * Default: `'on-space'`
      */
     wrapping?: TextWrap;
     /** Whether the title text should be automatically truncated to fit the available axis length.
