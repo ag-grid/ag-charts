@@ -304,7 +304,7 @@ function absFloor(n: number) {
 }
 
 function removeTrailingZeros(numString: string) {
-    if (!numString.endsWith('0') || !numString.includes('.')) return numString;
+    if (!numString.endsWith('0') || !numString.includes('.') || /e/i.test(numString)) return numString;
 
     let endIndex = numString.length - 1;
     while (endIndex > 0) {

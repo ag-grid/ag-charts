@@ -113,6 +113,11 @@ describe('number format', () => {
     test('remove trailing zeros', () => {
         expect(createNumberFormatter('.3~f')!(-0.87)).toBe('−0.87');
     });
+    test.each([10 ** 20, 10n ** 20n])('trimming keeps the zeros of an exponent for %s', (value) => {
+        expect(createNumberFormatter('.3')!(value)).toBe('1.00e+20');
+        expect(createNumberFormatter('.2~e')!(value)).toBe('1.00e+20');
+        expect(createNumberFormatter('.2~E')!(value)).toBe('1.00E+20');
+    });
     test('number of significant digits', () => {
         const f = createNumberFormatter(',.3r')!;
         expect(f(0.077)).toBe('0.0770');
