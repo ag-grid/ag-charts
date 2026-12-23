@@ -29,20 +29,22 @@ function prepareRenderOptions<T extends AgRenderOptions | AgFinancialChartRender
     return options;
 }
 
+/** Allow expected license messages (start with *), fail on unexpected errors/warnings. */
+function expectOnlyLicenseMessages() {
+    for (const method of ['error', 'warn'] as const) {
+        const mock = console[method] as Mock;
+        const unexpected = mock.mock.calls
+            .map((args) => String(args[0] ?? ''))
+            .filter((msg) => !msg.startsWith('*'));
+        mock.mockClear();
+        expect(unexpected).toEqual([]);
+    }
+}
+
 describe('AgChartsServerSide', () => {
     setupMockConsole();
 
-    afterEach(() => {
-        // Allow expected license messages (start with *), fail on unexpected errors/warnings
-        for (const method of ['error', 'warn'] as const) {
-            const mock = console[method] as Mock;
-            const unexpected = mock.mock.calls
-                .map((args) => String(args[0] ?? ''))
-                .filter((msg) => !msg.startsWith('*'));
-            mock.mockClear();
-            expect(unexpected).toEqual([]);
-        }
-    });
+    afterEach(expectOnlyLicenseMessages);
 
     describe('render', () => {
         it('should render a simple line chart to buffer', async () => {
@@ -402,17 +404,7 @@ describe('AgChartsServerSide', () => {
 describe('AgChartsServerSide enterprise licensing', () => {
     setupMockConsole();
 
-    afterEach(() => {
-        // Allow expected license messages (start with *), fail on unexpected errors/warnings
-        for (const method of ['error', 'warn'] as const) {
-            const mock = console[method] as Mock;
-            const unexpected = mock.mock.calls
-                .map((args) => String(args[0] ?? ''))
-                .filter((msg) => !msg.startsWith('*'));
-            mock.mockClear();
-            expect(unexpected).toEqual([]);
-        }
-    });
+    afterEach(expectOnlyLicenseMessages);
 
     beforeAll(async () => {
         // Dynamic import required: static import would cause enterprise module registration
@@ -621,17 +613,7 @@ describe('AgChartsServerSide community-only watermark', () => {
     // setupMockConsole must be called BEFORE afterEach because vitest runs afterEach in LIFO order
     setupMockConsole();
 
-    afterEach(() => {
-        // Allow expected license messages (start with *), fail on unexpected errors/warnings
-        for (const method of ['error', 'warn'] as const) {
-            const mock = console[method] as Mock;
-            const unexpected = mock.mock.calls
-                .map((args) => String(args[0] ?? ''))
-                .filter((msg) => !msg.startsWith('*'));
-            mock.mockClear();
-            expect(unexpected).toEqual([]);
-        }
-    });
+    afterEach(expectOnlyLicenseMessages);
 
     beforeEach(async () => {
         // Reset license state — no license key set means watermark should appear
@@ -687,17 +669,7 @@ describe('AgChartsServerSide timeout during synchronous work', () => {
         ModuleRegistry.registerModules(AllEnterpriseModule);
     });
 
-    afterEach(() => {
-        // Allow expected license messages (start with *), fail on unexpected errors/warnings
-        for (const method of ['error', 'warn'] as const) {
-            const mock = console[method] as Mock;
-            const unexpected = mock.mock.calls
-                .map((args) => String(args[0] ?? ''))
-                .filter((msg) => !msg.startsWith('*'));
-            mock.mockClear();
-            expect(unexpected).toEqual([]);
-        }
-    });
+    afterEach(expectOnlyLicenseMessages);
 
     function busyWait(ms: number) {
         const end = performance.now() + ms;
