@@ -5,7 +5,7 @@ import type { AgChartTheme, AgChartThemeName, AgThemeOverrides } from 'ag-charts
 
 import { getStockData } from '../../preset/test/stockData';
 import { setupEnterpriseModules } from '../../setup';
-import { resolveChartOptions } from '../../test/seriesHelpers';
+import { type PresetType, resolveChartOptions } from '../../test/seriesHelpers';
 
 setupEnterpriseModules();
 
@@ -13,8 +13,6 @@ const DATA = [
     { x: -1, y: -1, size: 1 },
     { x: 1, y: 1, size: 2 },
 ];
-
-type PresetType = 'price-volume' | 'quadrant';
 
 const createOptions = (options: object, theme: AgChartTheme | AgChartThemeName, presetType?: PresetType) =>
     resolveChartOptions({ ...options, theme }, presetType);

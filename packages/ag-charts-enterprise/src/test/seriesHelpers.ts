@@ -1,13 +1,15 @@
 import { _ModuleSupport } from 'ag-charts-community';
 
+export type PresetType = 'price-volume' | 'quadrant';
+
 interface ResolvedChartOptions {
     processedOptions: Record<string, any>;
     annotationThemes: Record<string, any>;
 }
 
 /** The chart options as the options pipeline resolves them, optionally through a preset. */
-export function resolveChartOptions(options: object, presetType?: string): ResolvedChartOptions {
-    return new _ModuleSupport.ChartOptions(options, {}, {}, {}, presetType == null ? {} : { presetType });
+export function resolveChartOptions(options: object, presetType?: PresetType): ResolvedChartOptions {
+    return new _ModuleSupport.ChartOptions(options, {}, {}, {}, { presetType });
 }
 
 /** The series options as the options pipeline resolves them, with the theme and module defaults applied. */
