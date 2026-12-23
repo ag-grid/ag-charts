@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { ChartAxisDirection } from 'ag-charts-core';
 import type {
     AgBubbleSeriesItemStylerParams,
     AgBubbleSeriesStylerParams,
@@ -1720,6 +1721,35 @@ describe('BubbleSeries', () => {
             const [lo, hi] = getXCoordinateRange(chart, 2, 1, 1);
             expect(hi - lo).toBeCloseTo(nodeSizes(chart)[1], 6);
             expect(hi - lo).toBeGreaterThan(20);
+        });
+    });
+
+    describe('axis min/max clipping', () => {
+        it('leaves the y value of a datum with an invalid x out of the y domain', async () => {
+            chart = await createChart({
+                data: [
+                    { x: 2, y: 1, size: 1 },
+                    { x: 3, y: 2, size: 2 },
+                    { x: 1, y: 3, size: 3 },
+                    { x: null, y: 100, size: 2 },
+                ],
+                series: [{ type: 'bubble', xKey: 'x', yKey: 'y', sizeKey: 'size' }],
+                axes: {
+                    x: { type: 'number', position: 'bottom', min: 0, max: 4 },
+                    y: { type: 'number', position: 'left' },
+                },
+            });
+
+            expectWarningsCalls().toMatchInlineSnapshot(`
+[
+  [
+    "AG Charts - invalid value of type [object] for [BubbleSeries-1 / xValue] ignored:",
+    "[null]",
+  ],
+]
+`);
+            const yAxis = deproxy(chart).axes.find((a: any) => a.direction === ChartAxisDirection.Y);
+            expect(yAxis!.dataDomain.domain).toEqual([1, 3]);
         });
     });
 

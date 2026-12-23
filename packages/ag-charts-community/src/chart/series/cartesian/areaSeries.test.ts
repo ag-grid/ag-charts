@@ -44,7 +44,7 @@ import {
 import * as examples from '../../test/examples';
 import { type MockAreaStyler, newFreezableMock } from '../../test/freezableMock';
 import { testLegendItemName } from '../../test/legendItemName';
-import { getLegendItemNodes } from '../../test/seriesAccessors';
+import { getLegendItemNodes, getSeriesNodeData } from '../../test/seriesAccessors';
 import type {
     CartesianOrPolarTestCase,
     ChartTestCase,
@@ -74,6 +74,7 @@ import {
     expectSceneSamplesMatch,
     expectSceneTrajectory,
     expectWarningsCalls,
+    getAxisTickLayoutLabelTexts,
     hoverAction,
     mixinReversedAxesCases,
     prepareTestOptions,
@@ -3786,6 +3787,88 @@ describe('AreaSeries', () => {
             };
             chart = await createChart(options);
             await compare();
+        });
+
+        it('leaves out only the datum with an invalid x when the x values are unsorted', async () => {
+            chart = await createChart({
+                data: [
+                    { x: 2, y: 1 },
+                    { x: 3, y: 2 },
+                    { x: 1, y: 3 },
+                    { x: null, y: 2 },
+                ],
+                series: [{ type: 'area', xKey: 'x', yKey: 'y' }],
+                axes: {
+                    x: { type: 'number', position: 'bottom', min: 0, max: 4 },
+                    y: { type: 'number', position: 'left' },
+                },
+            });
+
+            expectWarningsCalls().toMatchInlineSnapshot(`
+[
+  [
+    "AG Charts - invalid value of type [object] for [AreaSeries-1 / xValue] ignored:",
+    "[null]",
+  ],
+]
+`);
+            expect(getSeriesNodeData(chart)).toHaveLength(3);
+            await compare();
+        });
+
+        it('draws the axes when no datum has a valid x', async () => {
+            chart = await createChart({
+                data: [{ x: null, y: 2 }],
+                series: [{ type: 'area', xKey: 'x', yKey: 'y' }],
+                axes: {
+                    x: { type: 'number', position: 'bottom', min: 0, max: 4 },
+                    y: { type: 'number', position: 'left', min: 0, max: 4 },
+                },
+            });
+
+            expectWarningsCalls().toMatchInlineSnapshot(`
+[
+  [
+    "AG Charts - invalid value of type [object] for [AreaSeries-1 / xValue] ignored:",
+    "[null]",
+  ],
+]
+`);
+            expect(getSeriesNodeData(chart)).toHaveLength(0);
+            expect(getAxisTickLayoutLabelTexts(chart, 'bottom')).toEqual(['0', '1', '2', '3', '4']);
+            expect(getAxisTickLayoutLabelTexts(chart, 'left')).toEqual(['4', '3', '2', '1', '0']);
+        });
+
+        it('keeps unsorted ISO string dates in the y domain when one x is invalid', async () => {
+            chart = await createChart({
+                data: [
+                    { x: '2024-01-02', y: 10 },
+                    { x: '2024-01-04', y: 20 },
+                    { x: '2024-01-03', y: 30 },
+                    { x: null, y: 40 },
+                ],
+                series: [{ type: 'area', xKey: 'x', yKey: 'y' }],
+                axes: {
+                    x: {
+                        type: 'time',
+                        position: 'bottom',
+                        min: new Date('2024-01-01'),
+                        max: new Date('2024-01-05'),
+                    },
+                    y: { type: 'number', position: 'left' },
+                },
+            });
+
+            expectWarningsCalls().toMatchInlineSnapshot(`
+[
+  [
+    "AG Charts - invalid value of type [object] for [AreaSeries-1 / xValue] ignored:",
+    "[null]",
+  ],
+]
+`);
+            const yAxis = deproxy(chart).axes.find((a: any) => a.direction === ChartAxisDirection.Y);
+            expect(yAxis!.dataDomain.domain).toEqual([0, 30]);
         });
     });
 
