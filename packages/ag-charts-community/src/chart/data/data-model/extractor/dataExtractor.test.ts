@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { isFiniteNumber } from 'ag-charts-core';
 
@@ -458,6 +458,29 @@ describe('DataExtractor', () => {
 
             verifyReprocessMatchesBaseline(dataModel, reprocessed, sources);
             expect(reprocessed.domain.keys[0]).toEqual(expected);
+        });
+    });
+
+    describe('render deadline', () => {
+        it.each([
+            ['keys', { props: [categoryKey('x')] }],
+            ['values', { props: [value('y')] }],
+        ])('throws while extracting %s once the deadline has passed', (_name, options) => {
+            const readRow = vi.fn(() => 1);
+            const data = [
+                {
+                    get x() {
+                        return readRow();
+                    },
+                    get y() {
+                        return readRow();
+                    },
+                },
+            ];
+            const dataModel = createDataModel(options, undefined, performance.now());
+
+            expect(() => dataModel.processData(basicDataSet(data))).toThrow('Render deadline exceeded');
+            expect(readRow).not.toHaveBeenCalled();
         });
     });
 });

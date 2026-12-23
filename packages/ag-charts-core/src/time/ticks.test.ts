@@ -5,6 +5,7 @@ import {
     createTicks,
     estimateTickCount,
     niceBigIntDomain,
+    range,
     tickFormat,
 } from './ticks';
 
@@ -220,5 +221,15 @@ describe('estimateTickCount', () => {
             maxTickCount: 0,
             tickCount: 0,
         });
+    });
+});
+
+describe('range', () => {
+    it('throws once its render deadline has passed', () => {
+        expect(() => range(0, 10, 1, undefined, performance.now())).toThrow('Render deadline exceeded');
+    });
+
+    it('returns the same ticks with a deadline still to come as with none', () => {
+        expect(range(0, 5000, 1, undefined, Infinity)).toEqual(range(0, 5000, 1));
     });
 });

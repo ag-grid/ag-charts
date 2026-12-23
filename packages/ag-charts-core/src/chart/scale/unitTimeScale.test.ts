@@ -629,4 +629,29 @@ describe('UnitTimeScale', () => {
             expect(warn).toHaveBeenCalledWith(BANDS_WARNING);
         });
     });
+
+    describe('render deadline', () => {
+        const ticksWithin = (renderDeadline?: number) => {
+            const scale = createScale([new Date(2020, 0, 1), new Date(2024, 0, 1)], 'day');
+            scale.renderDeadline = renderDeadline;
+            return tickTimestamps(scale, { unit: 'month', step: 1 });
+        };
+
+        it('throws from ticks() once the deadline has passed', () => {
+            expect(() => ticksWithin(performance.now())).toThrow('Render deadline exceeded');
+        });
+
+        it('leaves the ticks unchanged while the deadline is still to come', () => {
+            expect(ticksWithin(Infinity)).toEqual(ticksWithin());
+        });
+
+        it('caches no bands from a decode the deadline cut short', () => {
+            const scale = createScale([new Date(2020, 0, 1), new Date(2024, 0, 1)], 'day');
+            scale.renderDeadline = performance.now();
+            expect(() => scale.bands).toThrow('Render deadline exceeded');
+
+            scale.renderDeadline = undefined;
+            expect(scale.bands).toHaveLength(1462);
+        });
+    });
 });

@@ -313,3 +313,22 @@ describe('LogScale intervalIgnored', () => {
         expect(scaleOver([1, 100]).ticks({ ...params(1), interval: undefined })?.intervalIgnored).toBeUndefined();
     });
 });
+
+describe('LogScale render deadline', () => {
+    // Takes the multiples path, with a base large enough to reach a deadline check.
+    const multiplesTicks = (renderDeadline?: number) => {
+        const scale = new LogScale();
+        scale.base = 5000;
+        scale.domain = [1, 100];
+        scale.renderDeadline = renderDeadline;
+        return scale.ticks({ nice: [true, true], interval: undefined, minTickCount: 0, maxTickCount: Infinity });
+    };
+
+    test('throws from ticks() once the deadline has passed', () => {
+        expect(() => multiplesTicks(performance.now())).toThrow('Render deadline exceeded');
+    });
+
+    test('leaves the ticks unchanged while the deadline is still to come', () => {
+        expect(multiplesTicks(Infinity)).toEqual(multiplesTicks());
+    });
+});

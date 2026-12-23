@@ -185,4 +185,11 @@ describe('flowProportionUtil circular-link removal', () => {
             expect(survivingEdges(ladder(2_000, true))).toEqual([]);
         });
     });
+
+    it('throws once its render deadline has passed', () => {
+        const { nodes, links } = buildGraph([['A', 'B']]);
+        expect(() => computeNodeGraph(nodes, links, false, new Logger(), performance.now())).toThrow(
+            'Render deadline exceeded'
+        );
+    });
 });

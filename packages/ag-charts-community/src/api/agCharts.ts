@@ -199,11 +199,9 @@ export abstract class AgCharts {
             userOptions,
             'AgCharts.create()'
         );
-        // Taken off here because `deepClone()` below copies string keys only.
-        const { [RENDER_DEADLINE]: renderDeadline, ...plainOptions } = validOptions as O & {
-            [RENDER_DEADLINE]?: number;
-        };
-        userOptions = plainOptions as unknown as O;
+        userOptions = validOptions;
+        // Read before `deepClone()` below, which copies string keys only.
+        const renderDeadline = (validOptions as { [RENDER_DEADLINE]?: number })[RENDER_DEADLINE];
         // A pooled chart outlives its deadline.
         if (renderDeadline != null) optionsMetadata = { ...optionsMetadata, pool: false };
         const apiStartTime = Debug.check('scene:stats', 'scene:stats:verbose') ? performance.now() : undefined;

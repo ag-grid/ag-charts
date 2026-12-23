@@ -5,6 +5,7 @@ import {
     BBox,
     ChartAxisDirection,
     ChartUpdateType,
+    RENDER_DEADLINE,
     Rect,
     Sector,
     Selection,
@@ -35,7 +36,7 @@ import { BarSeries } from './series/cartesian/barSeries';
 import { LineSeries } from './series/cartesian/lineSeries';
 import { findAxis, getAxisLayoutState, getSeriesRect } from './test/axisAccessors';
 import { firePreSeriesUpdate, waitForUpdateQueueDrain } from './test/chartAccessors';
-import { getSeriesAt, getSeriesContextNodeData } from './test/seriesAccessors';
+import { getSeriesAt, getSeriesContextNodeData, setAgChartsDebug } from './test/seriesAccessors';
 import {
     MIN_TOOLTIP_HIDE_DELAY,
     captureUncaught,
@@ -2395,6 +2396,82 @@ describe('Chart destroy() / performUpdate() race condition', () => {
         'does not throw TypeError when destroy() races with a %s series update',
         testDestroyRace
     );
+});
+
+describe('render deadline', () => {
+    setupMockConsole();
+    setupMockCanvas();
+
+    const proxies: AgChartInstance[] = [];
+
+    afterEach(() => {
+        for (const proxy of proxies.splice(0)) {
+            proxy.destroy();
+        }
+    });
+
+    // Runs for about 2s without a deadline.
+    function slowFormatter() {
+        return vi.fn(({ value }: { value: unknown }) => {
+            const end = performance.now() + 5;
+            while (performance.now() < end);
+            return String(value);
+        });
+    }
+
+    function create(deadlineMs: number | undefined, formatter?: ReturnType<typeof slowFormatter>) {
+        const container = document.createElement('div');
+        document.body.append(container);
+        const options: AgCartesianChartOptions = prepareTestOptions(
+            {
+                data: Array.from({ length: formatter ? 400 : 3 }, (_, i) => ({ x: `c${i}`, y: i })),
+                series: [{ type: 'bar', xKey: 'x', yKey: 'y' }],
+                axes: { x: { type: 'category', label: { formatter } }, y: { type: 'number' } },
+            },
+            container
+        );
+        if (deadlineMs != null) {
+            Object.assign(options, { [RENDER_DEADLINE]: performance.now() + deadlineMs });
+        }
+        const proxy = AgCharts.create(options);
+        proxies.push(proxy);
+        return { proxy, container };
+    }
+
+    const hasRendered = (container: HTMLElement) => container.querySelector('[data-scene-renders]') != null;
+
+    it.each([
+        { other: 'a long deadline', otherMs: 60_000, shortFirst: true },
+        { other: 'a long deadline', otherMs: 60_000, shortFirst: false },
+        { other: 'no deadline', otherMs: undefined, shortFirst: true },
+        { other: 'no deadline', otherMs: undefined, shortFirst: false },
+    ])(
+        'rejects only the chart whose deadline passed, beside one with $other (short first: $shortFirst)',
+        async ({ otherMs, shortFirst }) => {
+            const formatter = slowFormatter();
+            const before = shortFirst ? undefined : create(otherMs);
+            const short = create(60, formatter);
+            const other = before ?? create(otherMs);
+
+            await Promise.all([
+                expect(short.proxy.waitForUpdate()).rejects.toThrow('Render deadline exceeded'),
+                expect(other.proxy.waitForUpdate()).resolves.toBeUndefined(),
+            ]);
+
+            expect(formatter.mock.calls.length).toBeLessThan(100);
+            expect(hasRendered(short.container)).toBe(false);
+            expect(hasRendered(other.container)).toBe(true);
+        }
+    );
+
+    it('applies in development mode, where the options are cloned', async () => {
+        const restoreDebug = setAgChartsDebug('dev');
+        try {
+            await expect(create(60, slowFormatter()).proxy.waitForUpdate()).rejects.toThrow('Render deadline exceeded');
+        } finally {
+            restoreDebug();
+        }
+    });
 });
 
 describe('validations.throwOn — runtime errors', () => {
