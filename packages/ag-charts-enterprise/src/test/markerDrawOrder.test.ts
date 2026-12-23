@@ -1,17 +1,17 @@
 import { describe, it } from 'vitest';
 
-import { type AgChartOptions, AgCharts } from 'ag-charts-community';
+import type { AgChartOptions } from 'ag-charts-community';
 import {
     canvasImage,
     expectNonBlank,
     expectSamePixels,
-    prepareTestOptions,
     setupMockCanvas,
     setupMockConsole,
     waitForChartStability,
 } from 'ag-charts-community-test';
 
 import ukTopology from '../series/map-test/ukTopology.json';
+import { createEnterpriseChart } from './utils';
 
 const DATA = [
     { id: 'a', x: 4, y: 5, low: 4, size: 10, lat: 53, lon: -2.5, fill: 'crimson' },
@@ -56,12 +56,7 @@ describe('marker draw order after a data update', () => {
             { change: 'reversed', from: DATA, to: [c, b, a] },
             { change: 'given an item in the middle', from: [a, c], to: DATA },
         ])('matches a new chart when the data is $change', async ({ from, to }) => {
-            const create = async (data: typeof DATA) => {
-                const options = { ...CASES[type], data, animation: { enabled: false } } as AgChartOptions;
-                const chart = AgCharts.create(prepareTestOptions(options));
-                await waitForChartStability(chart);
-                return chart;
-            };
+            const create = (data: typeof DATA) => createEnterpriseChart({ ...CASES[type], data } as AgChartOptions);
             const updated = await create(from);
             await updated.updateDelta({ data: to });
             await waitForChartStability(updated);

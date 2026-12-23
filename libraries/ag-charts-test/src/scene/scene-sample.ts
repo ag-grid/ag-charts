@@ -329,12 +329,14 @@ export function createSceneWalk<N extends object>(
     const nodeKeys = new WeakMap<N, string>();
     const keyCounts = new Map<string, number>();
 
+    // Disambiguate inside the trailing bracket so `label[*]` globs still match: `text[A#2]`.
+    const suffixKey = (baseKey: string, n: number): string =>
+        baseKey.endsWith(']') ? `${baseKey.slice(0, -1)}#${n}]` : `${baseKey}#${n}`;
+
     const uniqueKey = (baseKey: string): string => {
         const count = keyCounts.get(baseKey) ?? 0;
         keyCounts.set(baseKey, count + 1);
-        // Disambiguate inside the trailing bracket so `label[*]` globs still match: `text[A#2]`.
-        const key = count === 0 ? baseKey : baseKey.replace(/\]$/, `#${count + 1}]`);
-        return key === baseKey && count > 0 ? `${baseKey}#${count + 1}` : key;
+        return count === 0 ? baseKey : suffixKey(baseKey, count + 1);
     };
 
     const assignKey = (node: N, baseKey: string): string => {
@@ -348,8 +350,10 @@ export function createSceneWalk<N extends object>(
     // A series may show another datum on the same marker after an update, so a marker is named for its current datum.
     const markerKey = (sample: SceneGeometrySample, baseKey: string): string => {
         let key = baseKey;
-        for (let n = 2; sample.has(key); n++) {
-            key = baseKey.replace(/\]$/, `#${n}]`);
+        let n = 1;
+        while (sample.has(key)) {
+            n++;
+            key = suffixKey(baseKey, n);
         }
         return key;
     };
