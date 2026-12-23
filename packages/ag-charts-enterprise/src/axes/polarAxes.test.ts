@@ -5,9 +5,11 @@ import type {
     AgChartOptions,
     AgRadarAreaSeriesOptions,
     AgRadarLineSeriesOptions,
+    AgRadiusNumberAxisOptions,
 } from 'ag-charts-community';
 import {
     compareImageSnapshot,
+    expectPixelsChangeAcrossUpdate,
     getResolvedAxisLabelOptions,
     setupMockCanvas,
     setupMockConsole,
@@ -466,6 +468,20 @@ describe('Polar Axes', () => {
             };
             chart = await createEnterpriseChart(options);
             await compare();
+        });
+
+        it('should not split a long word by default, unlike "always"', async () => {
+            const withTitle = (title: AgRadiusNumberAxisOptions['title']): AgChartOptions => ({
+                ...EXAMPLE_OPTIONS,
+                axes: { angle: { type: 'angle-category' }, radius: { type: 'radius-number', title } },
+            });
+            const title = { text: 'Electroencephalography', maxWidth: 80 };
+            await expectPixelsChangeAcrossUpdate(
+                ctx,
+                createEnterpriseChart,
+                withTitle(title),
+                withTitle({ ...title, wrapping: 'always' })
+            );
         });
 
         it('should not wrap radius axis title when wrapping is "never"', async () => {

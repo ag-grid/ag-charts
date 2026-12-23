@@ -45,7 +45,7 @@ export const scenarios = [
         package: 'ag-charts-community',
         import: '*',
         includes: ['GroupedCategoryAxis'],
-        limit: 532_000,
+        limit: 531_000,
     },
     {
         name: 'community/CartesianChartModule',
@@ -73,7 +73,7 @@ export const scenarios = [
         name: 'enterprise/full',
         package: 'ag-charts-enterprise',
         import: '*',
-        limit: 904_000,
+        limit: 903_000,
     },
     {
         name: 'enterprise/AllEnterpriseModule',

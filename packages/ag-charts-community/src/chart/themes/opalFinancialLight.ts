@@ -2,6 +2,7 @@ import type { AgChartAllThemeParams, WithThemeParams } from 'ag-charts-types';
 
 import type { ThemeParamDefaults } from './chartTheme';
 import { OpalLight } from './opalLight';
+import { OPAL_FINANCIAL_THEME_PARAMETERS } from './opalThemeOverrides';
 
 export class OpalFinancialLight extends OpalLight {
     override getDefaultColors() {
@@ -12,9 +13,7 @@ export class OpalFinancialLight extends OpalLight {
     override getThemeParameters(): ThemeParamDefaults<WithThemeParams<AgChartAllThemeParams>> {
         return {
             ...super.getThemeParameters(),
-            chartPadding: 0,
-            captionLayoutStyle: 'overlay',
-            captionAlignment: 'left',
+            ...OPAL_FINANCIAL_THEME_PARAMETERS,
         };
     }
 }

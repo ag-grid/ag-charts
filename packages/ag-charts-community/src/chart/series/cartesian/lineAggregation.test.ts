@@ -3,7 +3,11 @@ import { describe, expect, it } from 'vitest';
 import type { ProcessedData, ScopeProvider } from '../../data/dataModelTypes';
 import { stubAggregationDataModel } from '../../test/aggregationStubs';
 import { computeOverIndices, describeSingleValueAggregation, generate } from '../../test/singleValueAggregationTests';
-import { aggregateLineDataFromDataModel, computeLineAggregation } from './lineAggregation';
+import {
+    aggregateLineDataFromDataModel,
+    aggregateLineDataFromDataModelPartial,
+    computeLineAggregation,
+} from './lineAggregation';
 
 const series: ScopeProvider = { id: 'series-1' };
 // Line aggregation resolves both x and y through `resolveColumnById`.
@@ -134,5 +138,31 @@ describe('aggregateLineDataFromDataModel - bigint downsampling fidelity (high ma
 
         expect(maxSelected).toBe(BASE + DELTA);
         expect(minSelected).toBe(BASE - DELTA);
+    });
+});
+
+describe('aggregateLineDataFromDataModelPartial', () => {
+    it('computes the same immediate level as a full run', () => {
+        const xValues = generate(10000, (i) => i);
+        const yValues = generate(10000, (i) => Math.sin(i / 10) * 100);
+        const dataModel = stubLineDataModel(xValues, yValues, [0, 9999]);
+        const processedData = {} as ProcessedData<any>;
+
+        const full = aggregateLineDataFromDataModel('number', dataModel, processedData, 'yValue', series);
+        const partial = aggregateLineDataFromDataModelPartial(
+            'number',
+            dataModel,
+            processedData,
+            'yValue',
+            series,
+            800
+        );
+
+        // 1024 is the next power of 2 above the 800 pixel target range.
+        const fullLevel = full?.find((level) => level.maxRange === 1024);
+
+        expect(full?.length).toBeGreaterThan(1);
+        // `valueData` holds x values scaled to the level each run started from, so it can differ.
+        expect(partial?.immediate).toEqual([{ ...fullLevel, valueData: expect.any(Float64Array) }]);
     });
 });

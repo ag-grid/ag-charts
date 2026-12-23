@@ -397,7 +397,7 @@ export class HistogramSeries extends CartesianSeries<HistogramSeriesTypes> {
 
         const visibleProps = visible ? {} : { forceValue: 0 };
 
-        const props: PropertyDefinition<any>[] = [keyProperty(xKey, xScaleType), SORT_DOMAIN_GROUPS];
+        const props: PropertyDefinition<any>[] = [keyProperty(xKey, xScaleType, { id: 'xValue' }), SORT_DOMAIN_GROUPS];
 
         const makeAggregate = (id: string): AggregatePropertyDefinition<any, any, any> => {
             if (yKey != null && aggregation === 'sum') return groupSum(id, { visible });
@@ -487,6 +487,11 @@ export class HistogramSeries extends CartesianSeries<HistogramSeriesTypes> {
         });
 
         this.animationState.transition('updateData');
+    }
+
+    /** Bins, not rows, are drawn, so the gap between rows must not set the axis date granularity. */
+    override minTimeInterval(): undefined {
+        return undefined;
     }
 
     override xCoordinateRange(): [number, number] {

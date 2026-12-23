@@ -256,28 +256,32 @@ export function prepareLinePathPropertyAnimation(
     return result;
 }
 
+/** How a series' path moves between two updates, or `undefined` when their x scales are not comparable. */
+export function pathAnimationStatus(
+    newData: Pick<CartesianSeriesNodeDataContext, 'scales' | 'visible'>,
+    oldData: Pick<CartesianSeriesNodeDataContext, 'scales' | 'visible'>
+): NodeUpdateState | undefined {
+    const isCategoryBased = newData.scales.x?.type === 'category';
+    const wasCategoryBased = oldData.scales.x?.type === 'category';
+    if (isCategoryBased !== wasCategoryBased || !isScaleValid(newData.scales.x) || !isScaleValid(oldData.scales.x)) {
+        return;
+    }
+    if (oldData.visible && !newData.visible) return 'removed';
+    if (!oldData.visible && newData.visible) return 'added';
+    return 'updated';
+}
+
 export function prepareLinePathAnimation(
     newData: LineSeriesNodeDataContext,
     oldData: LineSeriesNodeDataContext,
     diff: ProcessedOutputDiff | undefined,
     targetOpacity: number = 1
 ) {
-    const isCategoryBased = newData.scales.x?.type === 'category';
-    const wasCategoryBased = oldData.scales.x?.type === 'category';
-    if (isCategoryBased !== wasCategoryBased || !isScaleValid(newData.scales.x) || !isScaleValid(oldData.scales.x)) {
-        // Not comparable.
-        return;
-    }
+    const status = pathAnimationStatus(newData, oldData);
+    if (status == null) return;
     if (newData.strokeData == null || oldData.strokeData == null) {
         // Line drawing fast-path - not animatable
         return;
-    }
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- widen literal so callers can still narrow against the full NodeUpdateState (incl. 'no-op')
-    let status: NodeUpdateState = 'updated' as NodeUpdateState;
-    if (oldData.visible && !newData.visible) {
-        status = 'removed';
-    } else if (!oldData.visible && newData.visible) {
-        status = 'added';
     }
 
     const strokeSpans = pairUpSpans(

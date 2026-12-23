@@ -127,7 +127,7 @@ import {
     getSelectionStyle,
     hasStateStyle,
     highlightStates,
-    isUnselected,
+    isUnselectedItem,
     stagedSelectionState,
     toHighlightString,
     toSelectionString,
@@ -2618,7 +2618,7 @@ export abstract class Series<
         selectionState: SelectionState | undefined,
         candidateState: SelectionState | undefined
     ): boolean {
-        return isUnselected(stagedSelectionState(selectionState, candidateState));
+        return isUnselectedItem(selectionState, candidateState);
     }
 
     /**

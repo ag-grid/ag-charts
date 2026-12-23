@@ -1272,6 +1272,7 @@ export abstract class CartesianSeries<TTypes extends CartesianSeriesTypes> exten
         let axisMin: AgNumericValue = Infinity;
         let axisMax: AgNumericValue = -Infinity;
         for (const [i, crossAxisValue] of crossAxisValues.entries()) {
+            if (crossAxisValue == null) continue;
             const c = crossAxisValue.valueOf();
             if (c < range0 || c > range1) continue;
             for (let j = 0; j < axisKeys.length; j++) {

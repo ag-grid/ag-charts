@@ -188,30 +188,13 @@ interface KnownDefect {
     seriesTypes: string[];
     /** The C14 rows affected: an option name for its invalid values row, or `position key`; all rows when not given. */
     rows?: string[];
-    /** Rows that throw, and so are not run. */
-    skipRows?: true;
     /** C14 checks that fail on the affected rows, and so are not run. */
     checks?: C14Check[];
     /** The kinds of invalid value with the defect, whose rows alone skip `checks`; every kind when not given. */
     values?: InvalidKind[];
-    /** C16 compares the series with the number axis labels hidden. */
-    hideNumberAxisLabels?: true;
 }
 
 const KNOWN_DEFECTS: KnownDefect[] = [
-    {
-        reference: 'AG-19801',
-        defect: 'an invalid x with an axis min or max throws in CartesianSeries.domainForClippedRange',
-        seriesTypes: ['bubble'],
-        rows: ['xKey', 'yKey', 'position key'],
-        skipRows: true,
-    },
-    {
-        reference: 'AG-19804',
-        defect: 'a number axis formats bigint ticks with grouping separators and number ticks without',
-        seriesTypes: ['area', 'bar'],
-        hideNumberAxisLabels: true,
-    },
     {
         reference: 'AG-19818',
         defect: 'a datum with any invalid value is kept',
@@ -279,13 +262,6 @@ const KNOWN_DEFECTS: KnownDefect[] = [
         seriesTypes: ['waterfall'],
         values: ['undefined', 'NaN', 'string'],
         checks: ['kept'],
-    },
-    {
-        reference: 'AG-19802',
-        defect: 'a missing x warns with an undefined property id in place of xValue',
-        seriesTypes: ['histogram'],
-        rows: ['position key'],
-        checks: ['warning id'],
     },
     {
         reference: 'F-6',
@@ -416,11 +392,9 @@ const C14_INVALID_DATUMS: FreshConformanceCase<C14Row> = {
         hasDatasets(fixture) && (numericKeysByOption(fixture.options).size > 0 || positionKey(fixture) != null),
     each: (fixture) => {
         const rows: Record<string, C14Row> = {};
-        const runs = (id: string) => !defectsFor(fixture, id).some((defect) => defect.skipRows);
         const datumCount = (options: SeriesConformanceFixtureOptions) =>
             datasetsOf(options).flatMap(withChildren).length;
         for (const [option, keys] of numericKeysByOption(fixture.options)) {
-            if (!runs(option)) continue;
             const valid = mapDatasets(fixture.options, withoutInvalidated(keys));
             if (datumCount(valid) === datumCount(fixture.options)) {
                 throw new Error(`C14 makes no ${option} value of ${fixture.seriesType} invalid`);
@@ -436,7 +410,7 @@ const C14_INVALID_DATUMS: FreshConformanceCase<C14Row> = {
             }
         }
         const position = positionKey(fixture);
-        if (position != null && runs('position key')) {
+        if (position != null) {
             for (const value of [null, undefined]) {
                 rows[`${value} position key`] = {
                     id: 'position key',
@@ -628,11 +602,14 @@ function keysWithoutDistinctValues(options: SeriesConformanceFixtureOptions): st
 // time axes, polar without and with axes, hierarchy, flow and map.
 const C16_SERIES_TYPES = new Set(['bar', 'scatter', 'area', 'pie', 'radar-line', 'sunburst', 'sankey', 'map-marker']);
 
+// Intended: with no format, a number axis groups the digits of bigint ticks but not of number ticks.
+const C16_HIDDEN_NUMBER_AXIS_LABELS = new Set(['area', 'bar']);
+
 const C16_BIGINT_DATA: FreshConformanceCase = {
     name: 'C16 bigint data renders the same pixels as the same data as numbers',
     applies: (fixture) => hasDatasets(fixture) && C16_SERIES_TYPES.has(fixture.seriesType),
     run: async ({ fixture, canvas, create, update }: FreshCaseContext) => {
-        const options = defectsFor(fixture).some((defect) => defect.hideNumberAxisLabels)
+        const options = C16_HIDDEN_NUMBER_AXIS_LABELS.has(fixture.seriesType)
             ? withoutNumberAxisLabels(fixture.options)
             : fixture.options;
         const numbers = integerData(options, (value) => value);

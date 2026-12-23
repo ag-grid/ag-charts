@@ -1,4 +1,4 @@
-import { describe, expect, test } from 'vitest';
+import { describe, expect, it, test } from 'vitest';
 
 import { CategoryScale } from './categoryScale';
 import { GroupedCategoryScale } from './groupedCategoryScale';
@@ -353,6 +353,138 @@ describe('CategoryScale domain index', () => {
 
         expect(scale.findIndex(a)).toBe(0);
         expect(scale.findIndex(b)).toBe(1);
+    });
+});
+
+describe('CategoryScale domain updates', () => {
+    function setDomain(scale: CategoryScale<unknown>, domain: unknown[]) {
+        scale.domain = scale.normalizeDomains({ domain }).domain;
+    }
+
+    it('finds categories appended in two updates', () => {
+        const scale = new CategoryScale<unknown>();
+        setDomain(scale, ['A', 'B']);
+        setDomain(scale, ['A', 'B', 'C']);
+        setDomain(scale, ['A', 'B', 'C', 'D']);
+
+        expect(scale.domain).toEqual(['A', 'B', 'C', 'D']);
+        expect(scale.findIndex('A')).toBe(0);
+        expect(scale.findIndex('C')).toBe(2);
+        expect(scale.findIndex('D')).toBe(3);
+    });
+
+    it('drops an appended repeat', () => {
+        const scale = new CategoryScale<unknown>();
+        setDomain(scale, ['A', 'B']);
+        setDomain(scale, ['A', 'B', 'A', 'C']);
+
+        expect(scale.domain).toEqual(['A', 'B', 'C']);
+        expect(scale.findIndex('A')).toBe(0);
+        expect(scale.findIndex('C')).toBe(2);
+    });
+
+    it('forgets a renamed category', () => {
+        const scale = new CategoryScale<unknown>();
+        setDomain(scale, ['A', 'B', 'C']);
+        setDomain(scale, ['A', 'X', 'C']);
+
+        expect(scale.findIndex('X')).toBe(1);
+        expect(scale.findIndex('B')).toBeUndefined();
+    });
+
+    it('forgets a category removed from the end', () => {
+        const scale = new CategoryScale<unknown>();
+        setDomain(scale, ['A', 'B', 'C']);
+        setDomain(scale, ['A', 'B']);
+        setDomain(scale, ['A', 'B', 'D']);
+
+        expect(scale.findIndex('C')).toBeUndefined();
+        expect(scale.findIndex('D')).toBe(2);
+    });
+
+    it('finds appended dates by value', () => {
+        const scale = new CategoryScale<unknown>();
+        setDomain(scale, [new Date('2020'), new Date('2021')]);
+        setDomain(scale, [new Date('2020'), new Date('2021'), new Date('2022')]);
+
+        expect(scale.findIndex(new Date('2020'))).toBe(0);
+        expect(scale.findIndex(new Date('2022'))).toBe(2);
+    });
+
+    it('tells number categories from strings', () => {
+        const scale = new CategoryScale<unknown>();
+        setDomain(scale, ['1', '2']);
+        setDomain(scale, [1, 2, 3]);
+
+        expect(scale.findIndex(1)).toBe(0);
+        expect(scale.findIndex('1')).toBeUndefined();
+    });
+
+    it('does not find a category of a longer domain that was normalised but not set', () => {
+        const scale = new CategoryScale<unknown>();
+        setDomain(scale, ['A', 'B']);
+        scale.normalizeDomains({ domain: ['A', 'B', 'C'] });
+
+        expect(scale.findIndex('B')).toBe(1);
+        expect(scale.findIndex('C')).toBeUndefined();
+    });
+
+    it('is not affected by later changes to the array it was given', () => {
+        const scale = new CategoryScale<unknown>();
+        const domain = ['A', 'B'];
+        setDomain(scale, domain);
+        domain[0] = 'X';
+        setDomain(scale, ['X', 'B', 'C']);
+
+        expect(scale.findIndex('X')).toBe(0);
+        expect(scale.findIndex('A')).toBeUndefined();
+        expect(scale.findIndex('C')).toBe(2);
+    });
+
+    it('adds the categories of a second series after those of the first', () => {
+        const scale = new CategoryScale<unknown>();
+        scale.domain = scale.normalizeDomains({ domain: ['A', 'B'] }, { domain: ['X', 'B'] }).domain;
+        scale.domain = scale.normalizeDomains({ domain: ['A', 'B', 'C'] }, { domain: ['X', 'B'] }).domain;
+
+        expect(scale.domain).toEqual(['A', 'B', 'C', 'X']);
+        expect(scale.findIndex('C')).toBe(2);
+        expect(scale.findIndex('X')).toBe(3);
+    });
+
+    it('does not find a category of an append that held a repeat', () => {
+        const scale = new CategoryScale<unknown>();
+        setDomain(scale, ['A', 'B']);
+        scale.normalizeDomains({ domain: ['A', 'B', 'C', 'A'] });
+
+        expect(scale.findIndex('C')).toBeUndefined();
+
+        setDomain(scale, ['A', 'B', 'D']);
+
+        expect(scale.findIndex('C')).toBeUndefined();
+        expect(scale.findIndex('D')).toBe(2);
+    });
+
+    it('restores a domain after it was extended', () => {
+        const scale = new CategoryScale<unknown>();
+        setDomain(scale, ['A', 'B']);
+        const snapshot = scale.snapshotDomain();
+        setDomain(scale, ['A', 'B', 'C']);
+        scale.restoreDomain(snapshot);
+
+        expect(scale.domain).toEqual(['A', 'B']);
+        expect(scale.findIndex('B')).toBe(1);
+        expect(scale.findIndex('C')).toBeUndefined();
+    });
+
+    it('finds categories of a reversed domain', () => {
+        const scale = new CategoryScale<unknown>();
+        scale.normalizeDomains({ domain: ['A', 'B'] });
+        scale.domain = ['B', 'A'];
+        scale.normalizeDomains({ domain: ['A', 'B', 'C'] });
+        scale.domain = ['C', 'B', 'A'];
+
+        expect(scale.findIndex('C')).toBe(0);
+        expect(scale.findIndex('A')).toBe(2);
     });
 });
 

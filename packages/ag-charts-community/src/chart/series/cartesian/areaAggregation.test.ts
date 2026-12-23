@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
+import type { ProcessedData, ScopeProvider } from '../../data/dataModelTypes';
 import { stubAggregationDataModel } from '../../test/aggregationStubs';
 import { computeOverIndices, describeSingleValueAggregation, generate } from '../../test/singleValueAggregationTests';
-import { aggregateAreaDataFromDataModel, computeAreaAggregation } from './areaAggregation';
+import {
+    aggregateAreaDataFromDataModel,
+    aggregateAreaDataFromDataModelPartial,
+    computeAreaAggregation,
+} from './areaAggregation';
+
+const series: ScopeProvider = { id: 'series-1' };
 
 describeSingleValueAggregation('Area', {
     compute: computeAreaAggregation,
@@ -31,5 +38,31 @@ describe('computeAreaAggregation', () => {
                 expect(filter.metaIndices.at(-1)).toBe(filter.indices.length - 1);
             }
         });
+    });
+});
+
+describe('aggregateAreaDataFromDataModelPartial', () => {
+    it('computes the same immediate level as a full run', () => {
+        const xValues = generate(10000, (i) => i);
+        const yValues = generate(10000, (i) => Math.sin(i / 10) * 100);
+        const dataModel = stubAggregationDataModel(xValues, { yValue: yValues }, [0, 9999]);
+        const processedData = {} as ProcessedData<any>;
+
+        const full = aggregateAreaDataFromDataModel('number', dataModel, processedData, 'yValue', series);
+        const partial = aggregateAreaDataFromDataModelPartial(
+            'number',
+            dataModel,
+            processedData,
+            'yValue',
+            series,
+            800
+        );
+
+        // 1024 is the next power of 2 above the 800 pixel target range.
+        const fullLevel = full?.find((level) => level.maxRange === 1024);
+
+        expect(full?.length).toBeGreaterThan(1);
+        // `valueData` holds x values scaled to the level each run started from, so it can differ.
+        expect(partial?.immediate).toEqual([{ ...fullLevel, valueData: expect.any(Float64Array) }]);
     });
 });

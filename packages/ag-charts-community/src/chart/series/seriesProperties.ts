@@ -135,6 +135,13 @@ export function stagedSelectionState(
     return isRelevantSelectionState(candidateState) ? candidateState : selectionState;
 }
 
+export function isUnselectedItem(
+    selectionState: SelectionState | undefined,
+    candidateState: SelectionState | undefined
+): boolean {
+    return isUnselected(stagedSelectionState(selectionState, candidateState));
+}
+
 type HighlightOptions<TOpts extends object> = Partial<TOpts & StyleMixins>;
 
 export type SeriesItemHighlightStyle = HighlightOptions<object>;

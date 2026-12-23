@@ -25,6 +25,7 @@ import {
     LocationOperation,
     type Operation,
     RAW_OPERANDS_FROM,
+    commonThemeOptions,
     getOperation,
     isOperation,
     operations,
@@ -470,11 +471,7 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
             : {};
         if (Object.keys(commonOverrides).length > 0) {
             debug('build common overrides');
-            this.buildGraphFromObject(
-                this.root,
-                OVERRIDES_EDGE,
-                chartType === 'cartesian' ? commonOverrides : without(commonOverrides, ['zoom', 'navigator'])
-            );
+            this.buildGraphFromObject(this.root, OVERRIDES_EDGE, commonThemeOptions(commonOverrides, chartType));
         }
 
         // Build the theme parameters graph.

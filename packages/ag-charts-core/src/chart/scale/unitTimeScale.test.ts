@@ -611,4 +611,22 @@ describe('UnitTimeScale', () => {
             ambientWarn.mockRestore();
         });
     });
+
+    describe('lowered band cap', () => {
+        const BANDS_WARNING = 'the configured unit results in too many bands, ignoring. Supply a larger unit.';
+
+        it('warns and builds no bands when the unit exceeds the lowered cap', () => {
+            const scale = new UnitTimeScale();
+            const logger = new Logger();
+            const warn = vi.spyOn(logger, 'warnOnce').mockImplementation(() => {});
+
+            scale.logger = logger;
+            scale.range = [0, 600];
+            scale.domain = [new Date(1970, 0, 1), new Date(31970, 0, 1)];
+            scale.interval = 'day';
+
+            expect(scale.getBandCountForUpdate()).toBe(0);
+            expect(warn).toHaveBeenCalledWith(BANDS_WARNING);
+        });
+    });
 });

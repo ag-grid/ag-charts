@@ -27,6 +27,24 @@ function snapshot_versions {
     fi
 }
 
+# Copies back only the files this run created or changed. Parallel runs share ${project_dir}, so copying back
+# an untouched baseline could overwrite another run's update.
+function copy_back_updates {
+    local dir file
+    for dir in e2e */e2e ; do
+        if [ ! -d "${dir}" ] ; then
+            continue
+        fi
+
+        (cd "${dir}" && find . -type f \( -path '*-snapshots/*' -o -name '*.txt' \)) | while IFS= read -r file ; do
+            if ! cmp -s "${dir}/${file}" "${original_e2e_dir}/${file}" ; then
+                mkdir -p "$(dirname "${project_dir}/e2e/${file}")"
+                cp "${dir}/${file}" "${project_dir}/e2e/${file}"
+            fi
+        done
+    done
+}
+
 while getopts ":eniupc" opt; do
   case $opt in
     i)
@@ -94,6 +112,9 @@ else
     cp -R ${project_dir}/* $project/
     cp dist/packages/*.tgz $project/
 
+    original_e2e_dir=${project}-original-e2e
+    cp -R $project/e2e ${original_e2e_dir}
+
     cd ${project_dir}
     sed -e '/source .*\/run.sh$/r ../shared/run.sh' ${project_dir}/${project_script} >${project}/run.sh
     sed_inplace -e '/source .*\/run.sh$/d' ${project}/run.sh
@@ -130,12 +151,7 @@ if [[ ${mode} == "docker" ]] ; then
     exitCode=$?
 
     if ${update} ; then
-        if [[ ${test_type} == "ssr" ]] ; then
-            cp -R e2e/*-snapshots ${project_dir}/e2e/
-        else
-            cp -R */e2e/*-snapshots ${project_dir}/e2e/
-            cp */e2e/*.txt ${project_dir}/e2e/ || true
-        fi
+        copy_back_updates
     fi
 
     exit ${exitCode}
@@ -245,10 +261,5 @@ if [[ ${test_type} == "framework" ]] ; then
 fi
 
 if [[ ${mode} == 'native' && ${update} == 'true' ]] ; then
-    if [[ ${test_type} == "ssr" ]] ; then
-        cp -R e2e/*-snapshots ${project_dir}/e2e/
-    else
-        cp -R */e2e/*-snapshots ${project_dir}/e2e/
-        cp */e2e/*.txt ${project_dir}/e2e/ || true
-    fi
+    copy_back_updates
 fi
