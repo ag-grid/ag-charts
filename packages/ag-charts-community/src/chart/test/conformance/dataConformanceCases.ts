@@ -289,13 +289,6 @@ const KNOWN_DEFECTS: KnownDefect[] = [
         checks: ['kept'],
     },
     {
-        reference: 'AG-19802',
-        defect: 'a missing x warns with an undefined property id in place of xValue',
-        seriesTypes: ['histogram'],
-        rows: ['position key'],
-        checks: ['warning id'],
-    },
-    {
         reference: 'F-6',
         defect: 'an invalid link value puts NaN angles or heights on every node',
         seriesTypes: ['chord', 'sankey'],
