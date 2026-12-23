@@ -12,6 +12,7 @@ import {
 import {
     AGGREGATION_INDEX_UNSET,
     AGGREGATION_INDEX_X_MAX,
+    AGGREGATION_INDEX_X_MIN,
     AGGREGATION_INDEX_Y_MAX,
     AGGREGATION_INDEX_Y_MIN,
     AGGREGATION_SPAN,
@@ -94,6 +95,7 @@ import {
 } from './rangeAreaUtil';
 
 // Semantic constants for Range Area data access
+const X_MIN = AGGREGATION_INDEX_X_MIN;
 const X_MAX = AGGREGATION_INDEX_X_MAX;
 const HIGH = AGGREGATION_INDEX_Y_MAX;
 const LOW = AGGREGATION_INDEX_Y_MIN;
@@ -742,6 +744,63 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
         }
     }
 
+    /**
+     * Replaces a bucket's point that has a gap on both sides, and so would draw nothing, with the unbroken pieces
+     * that hold the bucket's highest and lowest values.
+     */
+    private expandLonePoint(ctx: RangeAreaSeriesNodeDatumContext, bucketIndex: number, indexData: Uint32Array): void {
+        const { spanPoints, xValues, yHighValues, yLowValues } = ctx;
+        const lonePoint = spanPoints.at(-1);
+        if (bucketIndex === -1 || !Array.isArray(lonePoint) || lonePoint.length !== 1) return;
+
+        const aggIndex = bucketIndex * SPAN;
+        const highIndex = indexData[aggIndex + HIGH];
+        const lowIndex = indexData[aggIndex + LOW];
+        const firstIndex = Math.min(indexData[aggIndex + X_MIN], indexData[aggIndex + X_MAX]);
+        // The next bucket's first row is included, so that a piece reaching the end of this one joins up with it.
+        const lastIndex = Math.max(indexData[aggIndex + X_MIN], indexData[aggIndex + X_MAX]) + 1;
+        const isValid = (index: number) =>
+            xValues[index] !== undefined && isContinuous(yHighValues[index]) && isContinuous(yLowValues[index]);
+
+        let pieceEnd = -1;
+        let isFirst = true;
+        for (const datumIndex of [Math.min(highIndex, lowIndex), Math.max(highIndex, lowIndex)]) {
+            if (datumIndex <= pieceEnd || !isValid(datumIndex)) continue;
+
+            let pieceStart = datumIndex;
+            while (pieceStart > firstIndex && isValid(pieceStart - 1)) pieceStart--;
+            pieceEnd = datumIndex;
+            while (pieceEnd < lastIndex && isValid(pieceEnd + 1)) pieceEnd++;
+            if (pieceStart === pieceEnd) continue;
+
+            const piece: RangeAreaSpanPointDatum[] = [];
+            let previousIndex = -1;
+            for (const index of [pieceStart, Math.min(highIndex, lowIndex), Math.max(highIndex, lowIndex), pieceEnd]) {
+                if (index < pieceStart || index > pieceEnd || index === previousIndex) continue;
+                piece.push(this.createSpanPoint(ctx, index));
+                previousIndex = index;
+            }
+            if (isFirst) {
+                spanPoints.pop();
+                isFirst = false;
+            } else {
+                spanPoints.push({ skip: 0 });
+            }
+            spanPoints.push(piece);
+        }
+    }
+
+    private createSpanPoint(ctx: RangeAreaSeriesNodeDatumContext, datumIndex: number): RangeAreaSpanPointDatum {
+        const xDatum = ctx.xValues[datumIndex];
+        const x = ctx.xScale.convert(xDatum) + ctx.xOffset;
+        const high = ctx.yHighValues[datumIndex];
+        const low = ctx.yLowValues[datumIndex];
+        return {
+            high: { point: { x, y: ctx.yScale.convert(high) }, xDatum, yDatum: high },
+            low: { point: { x, y: ctx.yScale.convert(low) }, xDatum, yDatum: low },
+        };
+    }
+
     private pushGapMarker(ctx: RangeAreaSeriesNodeDatumContext): void {
         const currentSpanPoints = ctx.spanPoints.at(-1);
         if (Array.isArray(currentSpanPoints) || currentSpanPoints == null) {
@@ -875,6 +934,7 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
             });
 
             let prevEndDatumIndex = -1;
+            let pointBucketIndex = -1;
 
             for (let bucketIndex = start; bucketIndex < end; bucketIndex += 1) {
                 const midIndex = midpointIndices[bucketIndex];
@@ -888,6 +948,7 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
                 if (yHighDatumIndex === AGGREGATION_INDEX_UNSET || yLowDatumIndex === AGGREGATION_INDEX_UNSET) {
                     // Bucket has valid x-values but all-null y-values
                     if (!ctx.connectMissingData) {
+                        this.expandLonePoint(ctx, pointBucketIndex, indexData);
                         this.pushGapMarker(ctx);
                     }
                     prevEndDatumIndex = xMaxDatumIndex;
@@ -898,6 +959,7 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
                     !ctx.connectMissingData &&
                     this.hasInvalidDatumsInRange(ctx.yHighValues, ctx.yLowValues, prevEndDatumIndex + 1, xMaxDatumIndex)
                 ) {
+                    this.expandLonePoint(ctx, pointBucketIndex, indexData);
                     this.pushGapMarker(ctx);
                 }
 
@@ -912,6 +974,10 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
                 );
 
                 prevEndDatumIndex = xMaxDatumIndex;
+                pointBucketIndex = bucketIndex;
+            }
+            if (!ctx.connectMissingData) {
+                this.expandLonePoint(ctx, pointBucketIndex, indexData);
             }
         }
     }

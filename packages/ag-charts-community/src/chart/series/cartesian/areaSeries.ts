@@ -28,6 +28,7 @@ import {
     PointerEvents,
     SeriesContentZIndexMap,
     SeriesZIndexMap,
+    clipSpanX,
     extent,
     isContinuous,
     isDefined,
@@ -36,6 +37,7 @@ import {
     mergeDefaults,
     minValue,
     placedLabelFit,
+    spanRange,
     toNumber,
 } from 'ag-charts-core';
 import {
@@ -202,6 +204,46 @@ interface AreaSeriesTypes extends PlacedLabelSeriesTypes {
     readonly context: AreaSeriesNodeDataContext;
     readonly stackContext: AreaSeriesStackContext;
     readonly createNodeDataContext: AreaSeriesCreateNodeDatumContext;
+}
+
+function isInvalidDatum(invalidData: ReadonlyArray<boolean> | undefined, yValues: any[], datumIndex: number): boolean {
+    // isContinuous accepts any bigint; Number.isFinite rejects every bigint (it never coerces them).
+    return invalidData?.[datumIndex] === true || !isContinuous(yValues[datumIndex]);
+}
+
+/**
+ * Joins pieces of a bucket into one span that follows `base` wherever there is no piece, so that nothing is filled
+ * there. A stacked series above uses it as its own base, which needs exactly one span per bucket.
+ */
+function joinPiecesAlongBase(pieces: LinePathSpan[], base: LinePathSpan): LinePathSpan {
+    const [baseStart, baseEnd] = spanRange(base.span);
+    const midPoints: Point[] = [];
+    const pushSpan = (span: LinePathSpan['span']) => {
+        const [start, end] = spanRange(span);
+        midPoints.push(start, ...(span.type === 'multi-line' ? span.midPoints : []), end);
+    };
+
+    let x = baseStart.x;
+    for (const { span } of pieces) {
+        const [start, end] = spanRange(span);
+        pushSpan(clipSpanX(base.span, x, start.x));
+        pushSpan(span);
+        x = end.x;
+    }
+    pushSpan(clipSpanX(base.span, x, baseEnd.x));
+
+    return {
+        ...base,
+        span: {
+            type: 'multi-line',
+            moveTo: false,
+            x0: baseStart.x,
+            y0: baseStart.y,
+            x1: baseEnd.x,
+            y1: baseEnd.y,
+            midPoints,
+        },
+    };
 }
 
 export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
@@ -615,8 +657,22 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
 
             const phantomSpanDatum = phantomSpans[phantomIndex++];
             if (spanInvalid) {
-                fillSpans.push(phantomSpanDatum);
-                strokeSpans.push(phantomSpanDatum);
+                const pieces = this.createUnbrokenPieces(
+                    invalidData,
+                    xValues,
+                    yValues,
+                    indices.subarray(startIndex, endIndex + 1),
+                    xScale,
+                    yScale,
+                    xOffset
+                );
+                if (pieces.length === 0) {
+                    fillSpans.push(phantomSpanDatum);
+                    strokeSpans.push(phantomSpanDatum);
+                } else {
+                    fillSpans.push(joinPiecesAlongBase(pieces, phantomSpanDatum));
+                    strokeSpans.push(...pieces);
+                }
                 continue;
             }
 
@@ -712,6 +768,63 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
         };
     }
 
+    /**
+     * Creates the unbroken pieces that hold the highest and lowest values of a bucket with missing values, in row
+     * order. A value with a missing one on both sides has no piece, as it has no line or area without aggregation.
+     */
+    private createUnbrokenPieces(
+        invalidData: ReadonlyArray<boolean> | undefined,
+        xValues: any[],
+        yValues: any[],
+        bucketIndices: Uint32Array,
+        xScale: ChartAxis['scale'],
+        yScale: ChartAxis['scale'],
+        xOffset: number
+    ): LinePathSpan[] {
+        let highIndex = -1;
+        let lowIndex = -1;
+        for (const datumIndex of bucketIndices) {
+            if (isInvalidDatum(invalidData, yValues, datumIndex)) continue;
+            if (highIndex === -1 || yValues[datumIndex] > yValues[highIndex]) highIndex = datumIndex;
+            if (lowIndex === -1 || yValues[datumIndex] < yValues[lowIndex]) lowIndex = datumIndex;
+        }
+
+        const pieces: LinePathSpan[] = [];
+        if (highIndex === -1) return pieces;
+
+        const firstIndex = bucketIndices[0];
+        const lastIndex = bucketIndices.at(-1)!;
+        let pieceEnd = -1;
+        for (const datumIndex of [Math.min(highIndex, lowIndex), Math.max(highIndex, lowIndex)]) {
+            if (datumIndex <= pieceEnd) continue;
+
+            let pieceStart = datumIndex;
+            while (pieceStart > firstIndex && !isInvalidDatum(invalidData, yValues, pieceStart - 1)) pieceStart--;
+            pieceEnd = datumIndex;
+            while (pieceEnd < lastIndex && !isInvalidDatum(invalidData, yValues, pieceEnd + 1)) pieceEnd++;
+            if (pieceStart === pieceEnd) continue;
+
+            const toPoint = (index: number): Point => ({
+                x: xScale.convert(xValues[index]) + xOffset,
+                y: yScale.convert(yValues[index]),
+            });
+            const start = toPoint(pieceStart);
+            const end = toPoint(pieceEnd);
+            const midPoints: Point[] = [];
+            for (const index of bucketIndices) {
+                if (index > pieceStart && index < pieceEnd) midPoints.push(toPoint(index));
+            }
+            pieces.push({
+                span: { type: 'multi-line', moveTo: false, x0: start.x, y0: start.y, x1: end.x, y1: end.y, midPoints },
+                xValue0: xValues[pieceStart],
+                xValue1: xValues[pieceEnd],
+                yValue0: yValues[pieceStart],
+                yValue1: yValues[pieceEnd],
+            });
+        }
+        return pieces;
+    }
+
     private hasInvalidDatumsInRange(
         invalidData: ReadonlyArray<boolean> | undefined,
         yValues: any[],
@@ -722,15 +835,7 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
         const rangeEnd = Math.max(startIndex, endIndex);
 
         for (let datumIndex = rangeStart; datumIndex <= rangeEnd; datumIndex++) {
-            if (invalidData?.[datumIndex]) {
-                return true;
-            }
-
-            const yValue = yValues[datumIndex];
-            // isContinuous accepts any bigint; Number.isFinite rejects every bigint (it never coerces them).
-            if (!isContinuous(yValue)) {
-                return true;
-            }
+            if (isInvalidDatum(invalidData, yValues, datumIndex)) return true;
         }
 
         return false;
