@@ -45,7 +45,7 @@ export interface ThemeSheetRender {
 /** An assertion run on each tile it applies to, as its own test; it must leave the chart as it found it. */
 export interface ThemeSheetCheck {
     name: string;
-    applies?: (tile: ThemeSheetTile) => boolean;
+    applies?: (tile: ThemeSheetTile, theme: SheetThemeName) => boolean;
     run(render: ThemeSheetRender): void | Promise<void>;
 }
 
@@ -366,7 +366,7 @@ export function describeThemeContactSheet(
 
         for (const check of checks) {
             for (const [index, tile] of tiles.entries()) {
-                if (check.applies?.(tile) === false) continue;
+                if (check.applies?.(tile, theme) === false) continue;
                 it(`${check.name}: ${tile.name}`, async () => {
                     await check.run(renders[index]);
                 });

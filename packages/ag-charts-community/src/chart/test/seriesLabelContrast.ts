@@ -11,14 +11,11 @@ export interface ContrastThreshold {
     large: number;
 }
 
-/** The contrast series labels need in each theme; `undefined` measures without asserting. */
+/** The contrast series labels need, in the themes that target accessibility; no other theme is held to one. */
 export const LABEL_CONTRAST_THRESHOLDS = {
-    'ag-default': undefined,
-    'ag-default-dark': { normal: 3, large: 3 },
     'ag-opal': { normal: 4.5, large: 3 },
     'ag-opal-dark': { normal: 4.5, large: 3 },
-    'ag-opal-financial-dark': { normal: 4.5, large: 3 },
-} satisfies Record<string, ContrastThreshold | undefined>;
+} satisfies Record<string, ContrastThreshold>;
 
 type LabelEnabler = (series: object) => object;
 

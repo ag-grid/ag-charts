@@ -1,7 +1,4 @@
-/**
- * Conformance cases C14 to C16: invalid datums, animation end states and bigint data. F-<n> ids in the known defects
- * are findings listed in AG-19872 (https://ag-grid.atlassian.net/browse/AG-19872), awaiting Product review.
- */
+/** Conformance cases C14 to C16: invalid datums, animation end states and bigint data. */
 import { expect } from 'vitest';
 
 import { isFiniteNumericValue } from 'ag-charts-core';
@@ -182,7 +179,7 @@ const hasDatasets = (fixture: SeriesConformanceFixture) => datasetsOf(fixture.op
 type C14Check = 'must warn' | 'other warnings' | 'warning id' | 'nodes' | 'kept' | 'finite' | 'dropped' | 'pixels';
 
 interface KnownDefect {
-    /** The JIRA key, or the finding id under review, whose fix removes the entry. */
+    /** The JIRA key whose fix removes the entry, or `untracked`. */
     reference: string;
     defect: string;
     seriesTypes: string[];
@@ -224,24 +221,18 @@ const KNOWN_DEFECTS: KnownDefect[] = [
         checks: ['finite'],
     },
     {
-        reference: 'F-17',
+        reference: 'AG-19917',
         defect: 'a datum with any invalid value is kept',
         seriesTypes: ['pyramid'],
+        rows: ['valueKey'],
         checks: ['kept'],
     },
     {
-        reference: 'F-17',
+        reference: 'AG-19917',
         defect: 'a datum with an undefined, NaN or string value gets a label at a NaN position',
         seriesTypes: ['pyramid'],
         values: ['undefined', 'NaN', 'string'],
         checks: ['finite'],
-    },
-    {
-        reference: 'F-16',
-        defect: 'a datum with a null y is kept and drawn with NaN geometry',
-        seriesTypes: ['waterfall'],
-        values: ['null'],
-        checks: ['kept', 'finite'],
     },
     {
         reference: 'AG-19819',
@@ -266,55 +257,56 @@ const KNOWN_DEFECTS: KnownDefect[] = [
     },
     {
         reference: 'AG-19821',
-        defect: 'a datum with an undefined, NaN or string y is kept',
+        defect: 'a datum with any invalid y is kept',
         seriesTypes: ['waterfall'],
-        values: ['undefined', 'NaN', 'string'],
+        rows: ['yKey'],
         checks: ['kept'],
     },
     {
-        reference: 'F-6',
+        reference: 'AG-19914',
         defect: 'an invalid link value puts NaN angles or heights on every node',
         seriesTypes: ['chord', 'sankey'],
         checks: ['finite'],
     },
     {
-        reference: 'F-6',
+        reference: 'AG-19914',
         defect: 'a NaN or string link value is dropped with no warning',
         seriesTypes: ['chord', 'sankey'],
         values: ['NaN', 'string'],
         checks: ['must warn'],
     },
     {
-        reference: 'F-7',
-        defect: 'an invalid colour value is drawn with no warning',
+        reference: 'untracked',
+        defect: 'a string colour value logs no warning; AG-19915 lists only null, undefined and NaN',
         seriesTypes: ['heatmap', 'map-shape'],
         rows: ['colorKey'],
+        values: ['string'],
         checks: ['must warn'],
     },
     {
-        reference: 'F-7',
-        defect: 'a null, undefined or NaN colour value is drawn with no warning',
-        seriesTypes: ['sunburst', 'treemap'],
+        reference: 'AG-19915',
+        defect: 'a null, undefined or NaN colour value logs no warning',
+        seriesTypes: ['heatmap', 'map-shape', 'sunburst', 'treemap'],
         rows: ['colorKey'],
         values: ['null', 'undefined', 'NaN'],
         checks: ['must warn'],
     },
     {
-        reference: 'F-26',
-        defect: 'an invalid size value is accepted with no warning, the same shape as F-7 for colour',
+        reference: 'AG-19916',
+        defect: 'an invalid size value is accepted with no warning',
         seriesTypes: ['sunburst', 'treemap'],
         rows: ['sizeKey'],
         checks: ['must warn'],
     },
     {
-        reference: 'F-23',
+        reference: 'AG-19918',
         defect: 'a datum dropped for a missing category still widens the value axis',
         seriesTypes: ['box-plot', 'radar-area', 'radar-line', 'range-area', 'range-bar'],
         rows: ['position key'],
         checks: ['pixels'],
     },
     {
-        reference: 'F-24',
+        reference: 'AG-19919',
         defect: 'a datum dropped for a missing category still adds to the running total',
         seriesTypes: ['waterfall'],
         rows: ['position key'],
