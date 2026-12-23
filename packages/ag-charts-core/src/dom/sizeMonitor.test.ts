@@ -310,6 +310,16 @@ describe('SizeMonitor', () => {
             unobserve();
         });
 
+        it.each(modes)('redraws once when a zoom fires both the resize and the media query (%s)', (mode) => {
+            const { pixelRatios, changeDisplay, unobserve } = observe(new DisplayWindow(), mode);
+
+            changeDisplay({ devicePixelRatio: 2, resolution: 2, resize: true });
+            changeDisplay({ devicePixelRatio: 2, resolution: 2, resize: true });
+
+            expect(pixelRatios).toEqual([1, 2]);
+            unobserve();
+        });
+
         it.each(modes)('still sees a screen change after a Safari page zoom (%s)', (mode) => {
             const { pixelRatios, changeDisplay, unobserve } = observe(new DisplayWindow(), mode);
 
