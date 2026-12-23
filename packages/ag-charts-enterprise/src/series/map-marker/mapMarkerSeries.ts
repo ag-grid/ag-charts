@@ -28,12 +28,9 @@ import {
     type ZIndex,
     applySizeMode,
     configureColorScale,
-    datumKeyReader,
     drawnStrokeWidth,
-    findDiscreteColorBinLabel,
     fitLabelText,
     fitLabelTextOrOverflow,
-    formatValue,
     insideMarkerPolicy,
     isSupportedMarkerShape,
     itemLabelClearance,
@@ -62,8 +59,20 @@ import {
     type AgMapMarkerSeriesLabelFormatterParams,
 } from 'ag-charts-types';
 
-import { geometryBbox, projectGeometry } from '../map-util/geometryUtil';
+import { geometryBbox } from '../map-util/geometryUtil';
 import { LonLatBBox } from '../map-util/lonLatBbox';
+import { mapLegendData } from '../map-util/mapLegend';
+import { updateMapPlacedLabelNodes } from '../map-util/mapPlacedLabels';
+import {
+    hasMapColorData,
+    mapColumnReader,
+    mapFeatureProperties,
+    mapFeaturesById,
+    mapLegendItemColor,
+    projectGeometriesById,
+    warnMissingGeometries,
+} from '../map-util/mapSeriesData';
+import { mapTooltipRows } from '../map-util/mapTooltip';
 import { prepareMapMarkerAnimationFunctions } from '../map-util/mapUtil';
 import { MapZIndexMap } from '../map-util/mapZIndexMap';
 import { markerPositions } from '../map-util/markerUtil';
@@ -74,10 +83,6 @@ import type { ITopology } from '../map-util/topologyTypes';
 
 const {
     fromToMotion,
-    getMissCount,
-    buildColorCategoryLegendData,
-    buildGradientLegendDatum,
-    colorScaleLegendFormatterContext,
     createDatumId,
     SeriesNodePickMode,
     valueProperty,
@@ -319,7 +324,7 @@ export class MapMarkerSeries
         const { topologyIdKey, idKey, latitudeKey, longitudeKey, sizeKey, colorKey, labelKey, sizeDomain } =
             this.options;
 
-        const featureById = this.buildFeatureMap(topologyIdKey);
+        const featureById = mapFeaturesById(this.topology, topologyIdKey, this.suppressFieldDotNotation);
 
         const sizeScaleType = this.sizeScale.type;
         const colorScaleType = this.colorScale.type;
@@ -328,16 +333,7 @@ export class MapMarkerSeries
         const hasLatLon = latitudeKey != null && longitudeKey != null;
         const { dataModel, processedData } = await this.requestDataModel<any, any, true>(dataController, data, {
             props: [
-                ...(idKey == null
-                    ? []
-                    : [
-                          valueProperty(idKey, mercatorScaleType, { id: 'idValue', includeProperty: false }),
-                          valueProperty(idKey, mercatorScaleType, {
-                              id: 'featureValue',
-                              includeProperty: false,
-                              processor: () => (datum) => featureById.get(datum as string),
-                          }),
-                      ]),
+                ...(idKey == null ? [] : mapFeatureProperties(idKey, this.scale?.type, featureById)),
                 ...(hasLatLon
                     ? [
                           valueProperty(latitudeKey, mercatorScaleType, { id: 'latValue' }),
@@ -398,21 +394,7 @@ export class MapMarkerSeries
     }
 
     private isColorScaleValid() {
-        const { colorKey } = this.options;
-        if (colorKey == null || colorKey === '') {
-            return false;
-        }
-
-        const { dataModel, processedData } = this;
-        if (!dataModel || !processedData) {
-            return false;
-        }
-
-        const colorIdx = dataModel.resolveProcessedDataIndexById(this, 'colorValue');
-        const dataCount = processedData.input.count;
-        const missCount = getMissCount(this, processedData.defs.values[colorIdx].missing);
-        const colorDataMissing = dataCount === 0 || dataCount === missCount;
-        return !colorDataMissing;
+        return hasMapColorData(this, this.options.colorKey, this.dataModel, this.processedData);
     }
 
     private getLabelDatum(
@@ -528,55 +510,20 @@ export class MapMarkerSeries
         };
     }
 
-    private resolveColumn<T>(
-        key: string | undefined,
-        columnId: string,
-        processedData: _ModuleSupport.ProcessedData<any>,
-        expectedType: _ModuleSupport.ColumnValueType
-    ): T[] | undefined {
-        if (key == null || this.dataModel == null) return undefined;
-        // expectedType is validated at runtime; the cast only selects the element-typed overload.
-        return this.dataModel.resolveColumnById<T>(this, columnId, processedData, expectedType as 'object');
-    }
-
     private resolveDataColumns(processedData: _ModuleSupport.ProcessedData<any>) {
+        const column = mapColumnReader(this, this.dataModel!, processedData);
         const { idKey, latitudeKey, longitudeKey, sizeKey, colorKey, labelKey } = this.options;
         const hasLatLon = latitudeKey != null && longitudeKey != null;
 
         return {
-            idValues: this.resolveColumn<string>(idKey, 'idValue', processedData, 'string'),
-            featureValues: this.resolveColumn<Feature | undefined>(idKey, 'featureValue', processedData, 'object'),
-            latValues: hasLatLon
-                ? this.resolveColumn<number>(latitudeKey, 'latValue', processedData, 'number')
-                : undefined,
-            lonValues: hasLatLon
-                ? this.resolveColumn<number>(longitudeKey, 'lonValue', processedData, 'number')
-                : undefined,
-            labelValues: this.resolveColumn<string>(labelKey, 'labelValue', processedData, 'object'),
-            sizeValues: this.resolveColumn<number>(sizeKey, 'sizeValue', processedData, 'number'),
-            colorValues: this.resolveColumn<number>(colorKey, 'colorValue', processedData, 'number'),
+            idValues: column<string>(idKey, 'idValue', 'string'),
+            featureValues: column<Feature | undefined>(idKey, 'featureValue', 'object'),
+            latValues: hasLatLon ? column<number>(latitudeKey, 'latValue', 'number') : undefined,
+            lonValues: hasLatLon ? column<number>(longitudeKey, 'lonValue', 'number') : undefined,
+            labelValues: column<string>(labelKey, 'labelValue', 'object'),
+            sizeValues: column<number>(sizeKey, 'sizeValue', 'number'),
+            colorValues: column<number>(colorKey, 'colorValue', 'number'),
         };
-    }
-
-    private prepareProjectedGeometries(
-        idValues: string[] | undefined,
-        featureValues: (Feature | undefined)[] | undefined,
-        processedData: _ModuleSupport.ProcessedData<any>
-    ): Map<string, Geometry> | undefined {
-        if (idValues == null || featureValues == null || this.scale == null) return undefined;
-
-        const projectedGeometries = new Map<string, Geometry>();
-        for (const [datumIndex] of processedData.dataSources.get(this.id)?.data.entries() ?? []) {
-            const id = idValues[datumIndex];
-            const geometry = featureValues[datumIndex]?.geometry;
-            const projectedGeometry = geometry == null ? undefined : projectGeometry(geometry, this.scale);
-
-            if (id != null && projectedGeometry != null) {
-                projectedGeometries.set(id, projectedGeometry);
-            }
-        }
-
-        return projectedGeometries;
     }
 
     private calculateMarkerSize(sizeValue: number | undefined): number {
@@ -669,33 +616,6 @@ export class MapMarkerSeries
         return { nodes, labels };
     }
 
-    private warnMissingGeometries(missingGeometries: string[]): void {
-        if (missingGeometries.length === 0) return;
-
-        const missingGeometriesCap = 10;
-        if (missingGeometries.length > missingGeometriesCap) {
-            const excessItems = missingGeometries.length - missingGeometriesCap;
-            missingGeometries.length = missingGeometriesCap;
-            missingGeometries.push(`(+${excessItems} more)`);
-        }
-
-        this.ctx.logger.warnOnce(`some data items do not have matches in the provided topology`, missingGeometries);
-    }
-
-    private buildFeatureMap(topologyIdKey: string): Map<string, Feature> {
-        const readTopologyId = datumKeyReader(topologyIdKey, this.suppressFieldDotNotation);
-        const featureById = new Map<string, Feature>();
-
-        for (const feature of this.topology?.features.values() ?? []) {
-            const property = readTopologyId(feature.properties);
-            if (property != null) {
-                featureById.set(property, feature);
-            }
-        }
-
-        return featureById;
-    }
-
     override createNodeData() {
         const { id: seriesId, dataModel, processedData, sizeScale, options, scale } = this;
         const { label, maxSize } = options;
@@ -727,16 +647,16 @@ export class MapMarkerSeries
         const labelRegion = this.resolveLabelPlotRegion(label.collision);
         this.resolveLabelInsideMarkerFit(labelStyle);
 
-        const projectedGeometries = this.prepareProjectedGeometries(
-            columns.idValues,
-            columns.featureValues,
-            processedData
-        );
+        const rawData = processedData.dataSources.get(this.id)?.data ?? [];
+        const { idValues, featureValues } = columns;
+        const projectedGeometries =
+            idValues == null || featureValues == null
+                ? undefined
+                : projectGeometriesById(idValues, featureValues, scale, rawData.length);
 
         const nodeData: MapMarkerNodeDatum[] = [];
         const labelData: MapMarkerNodeLabelDatum[] = [];
         const missingGeometries: string[] = [];
-        const rawData = processedData.dataSources.get(this.id)?.data ?? [];
         const atRest = this.drawsAtRest(false) ? this.restingStyles : undefined;
 
         for (const [datumIndex, datum] of rawData.entries()) {
@@ -789,7 +709,7 @@ export class MapMarkerSeries
             }
         }
 
-        this.warnMissingGeometries(missingGeometries);
+        warnMissingGeometries(this.ctx.logger, missingGeometries);
         this.stampLabelMarkers(nodeData);
 
         return {
@@ -869,40 +789,14 @@ export class MapMarkerSeries
         labelSelection: Selection<PlacedLabel<MapMarkerNodeLabelDatum>, Text<PlacedLabel<MapMarkerNodeLabelDatum>>>;
         isHighlight: boolean;
     }) {
-        const { options } = this;
-        const activeHighlight = this.ctx.highlightManager?.getActiveHighlight();
-        labelSelection.each((label, placedLabel) => {
-            const { x, y, width, height, text, datum: labelDatum } = placedLabel;
-            type P = AgMapMarkerSeriesLabelFormatterParams;
-            const style = getLabelStyles<P>(
-                this,
-                undefined,
-                this.makeLabelFormatterParams(),
-                options.label,
-                isHighlight,
-                activeHighlight
-            );
-            if (!style.enabled) {
-                label.visible = false;
-                return;
-            }
-            const { color: fill, fontStyle, fontWeight, fontSize, fontFamily, lineHeight } = style;
-            label.visible = true;
-            label.x = x + width / 2;
-            label.y = y + height / 2;
-            label.text = text;
-            label.fill = fill;
-            label.fontStyle = fontStyle;
-            label.fontWeight = fontWeight;
-            label.fontSize = fontSize;
-            label.fontFamily = fontFamily;
-            label.lineHeight = lineHeight;
-            label.textAlign = 'center';
-            label.textBaseline = 'middle';
-            const datumIndex = labelDatum?.datumIndex;
-            label.fillOpacity = this.getHighlightStyle(isHighlight, datumIndex).opacity ?? 1;
-            label.setBoxing(style);
-        });
+        updateMapPlacedLabelNodes<AgMapMarkerSeriesLabelFormatterParams, MapMarkerNodeLabelDatum>(
+            this,
+            labelSelection,
+            this.makeLabelFormatterParams(),
+            this.options.label,
+            isHighlight,
+            this.ctx.highlightManager?.getActiveHighlight()
+        );
     }
 
     private getHighlightedLabelId(highlightedDatum: MapMarkerNodeDatum | undefined = this.getHighlightedDatum()) {
@@ -1219,19 +1113,10 @@ export class MapMarkerSeries
 
     private legendItemSymbol(datumIndex?: number): _ModuleSupport.LegendSymbolOptions {
         const { dataModel, processedData, options } = this;
-        const { colorKey, shape, fillOpacity, stroke, strokeWidth, strokeOpacity, lineDash, lineDashOffset } = options;
-        const { missingDataFill } = options.colorScale;
+        const { shape, fillOpacity, stroke, strokeWidth, strokeOpacity, lineDash, lineDashOffset } = options;
 
-        let { fill } = options;
-        if (datumIndex != null && this.isColorScaleValid()) {
-            const colorValues = dataModel!.resolveColumnById(this, 'colorValue', processedData!, 'mixed-numeric');
-            const colorValue = colorValues[datumIndex];
-            if (colorValue != null) {
-                fill = this.colorScale.convert(colorValue);
-            } else if (colorKey != null && missingDataFill != null) {
-                fill = missingDataFill;
-            }
-        }
+        const itemColor = mapLegendItemColor(this, options, this.colorScale, dataModel, processedData, datumIndex);
+        const fill = itemColor ?? options.fill;
 
         return {
             marker: {
@@ -1250,67 +1135,15 @@ export class MapMarkerSeries
     override getLegendData(
         legendType: _ModuleSupport.ChartLegendType
     ): _ModuleSupport.CategoryLegendDatum[] | _ModuleSupport.GradientLegendDatum[] {
-        const { processedData, dataModel } = this;
-        if (processedData == null || dataModel == null) return [];
+        if (this.processedData == null || this.dataModel == null) return [];
 
-        const { id: seriesId, visible } = this;
-
-        const {
-            title,
-            legendItemName,
-            idName,
-            idKey,
-            colorKey,
-            colorScale: colorScaleProps,
-            showInLegend,
-        } = this.options;
-        const hasColorScale = colorScaleProps.fills.length > 0;
-
-        if (legendType === 'gradient' && colorKey != null && hasColorScale) {
-            return [
-                buildGradientLegendDatum(
-                    this.colorScale,
-                    colorScaleProps.fills,
-                    seriesId,
-                    visible,
-                    this.getFormatterContext('color')
-                ),
-            ];
-        } else if (legendType === 'category') {
-            if (colorScaleProps.mode === 'discrete' && hasColorScale) {
-                return buildColorCategoryLegendData(
-                    this.colorScale,
-                    colorScaleProps.fills,
-                    seriesId,
-                    visible,
-                    colorScaleLegendFormatterContext(this)
-                );
-            }
-            const legendDatum: _ModuleSupport.CategoryLegendDatum = {
-                legendType: 'category',
-                id: seriesId,
-                itemId: seriesId,
-                seriesId,
-                enabled: visible,
-                label: { text: legendItemName ?? title ?? idName ?? this.optionalKeyName(idKey) ?? seriesId },
-                symbol: this.legendItemSymbol(),
-                legendItemName,
-                hideInLegend: showInLegend === false,
-            };
-            return [legendDatum];
-        } else {
-            return [];
-        }
+        const { idKey, idName } = this.options;
+        const idLabel = idName ?? this.optionalKeyName(idKey) ?? this.id;
+        return mapLegendData(this, legendType, this.colorScale, idLabel, this.legendItemSymbol());
     }
 
     override getTooltipContent(datumIndex: number): _ModuleSupport.TooltipContent | undefined {
-        const {
-            id: seriesId,
-            dataModel,
-            processedData,
-            options,
-            ctx: { formatManager },
-        } = this;
+        const { id: seriesId, dataModel, processedData, options } = this;
         const {
             idKey,
             idName,
@@ -1340,72 +1173,12 @@ export class MapMarkerSeries
                 ? undefined
                 : dataModel.resolveColumnById(this, `colorValue`, processedData, 'number')[datumIndex];
 
-        const data: _ModuleSupport.TooltipContentDataRow[] = [];
-
-        if (this.isLabelEnabled() && labelKey != null && labelKey !== idKey) {
-            const labelValue = dataModel.resolveColumnById<string>(this, `labelValue`, processedData, 'object')[
-                datumIndex
-            ];
-            const content = formatManager.format(this.callWithContext.bind(this), {
-                type: 'category',
-                value: labelValue,
-                datum,
-                seriesId,
-                legendItemName,
-                key: labelKey,
-                source: 'tooltip',
-                property: 'label',
-                domain: [],
-                boundSeries: this.getFormatterContext('label'),
-            });
-            data.push({ label: labelName, fallbackLabel: this.keyName(labelKey), value: content ?? labelValue });
-        }
-        if (sizeKey != null && sizeValue != null) {
-            const domain = dataModel.getDomain(this, `sizeValue`, 'value', processedData).domain;
-            const content = formatManager.format(this.callWithContext.bind(this), {
-                type: 'number',
-                value: sizeValue,
-                datum,
-                seriesId,
-                legendItemName,
-                key: sizeKey,
-                source: 'tooltip',
-                property: 'size',
-                domain,
-                boundSeries: this.getFormatterContext('size'),
-                fractionDigits: undefined,
-                visibleDomain: undefined,
-            });
-            data.push({ label: sizeName, fallbackLabel: this.keyName(sizeKey), value: content ?? String(sizeValue) });
-        }
-        if (colorKey != null && colorValue != null) {
-            const domain = dataModel.getDomain(this, `colorValue`, 'value', processedData).domain;
-            const content = formatManager.format(this.callWithContext.bind(this), {
-                type: 'number',
-                value: colorValue,
-                datum,
-                seriesId,
-                legendItemName,
-                key: colorKey,
-                source: 'tooltip',
-                property: 'color',
-                domain,
-                boundSeries: this.getFormatterContext('color'),
-                fractionDigits: undefined,
-                visibleDomain: undefined,
-            });
-            const binLabel = findDiscreteColorBinLabel(
-                this.colorScale,
-                options.colorScale.fills,
-                colorValue,
-                formatValue
-            );
-            data.push({
-                label: colorName,
-                fallbackLabel: this.keyName(colorKey),
-                value: content ?? binLabel ?? String(colorValue),
-            });
-        }
+        const data = mapTooltipRows(this, dataModel, processedData, this.colorScale, (key) => this.keyName(key), {
+            datum,
+            datumIndex,
+            sizeValue,
+            colorValue,
+        });
 
         let heading: string | undefined;
         if (idKey != null) {

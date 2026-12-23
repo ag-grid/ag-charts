@@ -11,7 +11,6 @@ import type {
     LabelAvoidance,
     LabelFit,
     LabelFitDescriptor,
-    Node,
     NormalisedMapShapeSeriesLabelOptions,
     NormalisedMapShapeSeriesOwnOptions,
     NormalisedMapShapeSeriesStyle,
@@ -33,10 +32,7 @@ import {
     Selection,
     Text,
     configureColorScale,
-    datumKeyReader,
-    findDiscreteColorBinLabel,
     fitLabelTextToRegionAutoSize,
-    formatValue,
     hasRealChars,
     insetItemRegion,
     isArray,
@@ -62,8 +58,18 @@ import type {
 } from 'ag-charts-types';
 
 import { GeoGeometry, GeoGeometryRenderMode } from '../map-util/geoGeometry';
-import { GeometryType, containsType, geometryBbox, largestPolygon, projectGeometry } from '../map-util/geometryUtil';
-import { LonLatBBox } from '../map-util/lonLatBbox';
+import { GeometryType, largestPolygon, projectGeometry } from '../map-util/geometryUtil';
+import type { LonLatBBox } from '../map-util/lonLatBbox';
+import { mapLegendData } from '../map-util/mapLegend';
+import {
+    featuresBbox,
+    hasMapColorData,
+    mapFeatureProperties,
+    mapFeaturesById,
+    mapLegendItemColor,
+    warnMissingGeometries,
+} from '../map-util/mapSeriesData';
+import { mapTooltipRows } from '../map-util/mapTooltip';
 import { findFocusedGeoGeometry } from '../map-util/mapUtil';
 import { MapZIndexMap } from '../map-util/mapZIndexMap';
 import { polygonMarkerCenter } from '../map-util/markerUtil';
@@ -74,18 +80,8 @@ import { getTopologyShapeFillBBox } from '../map-util/shapeFillBBox';
 import { TopologySeries } from '../map-util/topologySeries';
 import type { ITopology } from '../map-util/topologyTypes';
 
-const {
-    getMissCount,
-    buildColorCategoryLegendData,
-    buildGradientLegendDatum,
-    colorScaleLegendFormatterContext,
-    createDatumId,
-    SeriesNodePickMode,
-    valueProperty,
-    expandLabelBoxExtent,
-    labelHasBox,
-    getLabelStyles,
-} = _ModuleSupport;
+const { createDatumId, SeriesNodePickMode, valueProperty, expandLabelBoxExtent, labelHasBox, getLabelStyles } =
+    _ModuleSupport;
 
 type MapShapeStyle = Required<NormalisedMapShapeSeriesStyle> & { opacity: number };
 
@@ -414,25 +410,18 @@ export class MapShapeSeries
         const { data, topology, colorScale } = this;
         const { topologyIdKey, idKey, colorKey, labelKey } = this.options;
 
-        const readTopologyId = datumKeyReader(topologyIdKey, this.suppressFieldDotNotation);
-        const featureById = new Map<string, Feature>();
-        for (const feature of topology?.features.values() ?? []) {
-            const property = readTopologyId(feature.properties);
-            if (property == null || !containsType(feature.geometry, GeometryType.Polygon)) continue;
-            featureById.set(property, feature);
-        }
+        const featureById = mapFeaturesById(
+            topology,
+            topologyIdKey,
+            this.suppressFieldDotNotation,
+            GeometryType.Polygon
+        );
 
         const colorScaleType = this.colorScale.type;
-        const mercatorScaleType = this.scale?.type;
 
         const { dataModel, processedData } = await this.requestDataModel<any, any, true>(dataController, data, {
             props: [
-                valueProperty(idKey, mercatorScaleType, { id: 'idValue', includeProperty: false }),
-                valueProperty(idKey, mercatorScaleType, {
-                    id: 'featureValue',
-                    includeProperty: false,
-                    processor: () => (datum) => featureById.get(datum as string),
-                }),
+                ...mapFeatureProperties(idKey, this.scale?.type, featureById),
                 ...(labelKey == null || labelKey === ''
                     ? []
                     : [valueProperty(labelKey, 'category', { id: 'labelValue' })]),
@@ -448,11 +437,7 @@ export class MapShapeSeries
             processedData,
             'object'
         );
-        this.topologyBounds = featureValues.reduce<LonLatBBox | undefined>((current, feature) => {
-            const geometry = feature?.geometry;
-            if (geometry == null) return current;
-            return geometryBbox(geometry, current);
-        }, undefined);
+        this.topologyBounds = featuresBbox(featureValues);
 
         if (this.isColorScaleValid()) {
             const colorKeyIdx = dataModel.resolveProcessedDataIndexById(this, 'colorValue');
@@ -466,21 +451,7 @@ export class MapShapeSeries
     }
 
     private isColorScaleValid() {
-        const { colorKey } = this.options;
-        if (colorKey == null || colorKey === '') {
-            return false;
-        }
-
-        const { dataModel, processedData } = this;
-        if (!dataModel || !processedData) {
-            return false;
-        }
-
-        const colorIdx = dataModel.resolveProcessedDataIndexById(this, 'colorValue');
-        const dataCount = processedData.input.count;
-        const missCount = getMissCount(this, processedData.defs.values[colorIdx].missing);
-        const colorDataMissing = dataCount === 0 || dataCount === missCount;
-        return !colorDataMissing;
+        return hasMapColorData(this, this.options.colorKey, this.dataModel, this.processedData);
     }
 
     private getLabelLayout(
@@ -697,19 +668,6 @@ export class MapShapeSeries
         };
     }
 
-    private warnMissingGeometries(missingGeometries: string[]): void {
-        if (missingGeometries.length === 0) return;
-
-        const missingGeometriesCap = 10;
-        if (missingGeometries.length > missingGeometriesCap) {
-            const excessItems = missingGeometries.length - missingGeometriesCap;
-            missingGeometries.length = missingGeometriesCap;
-            missingGeometries.push(`(+${excessItems} more)`);
-        }
-
-        this.ctx.logger.warnOnce(`some data items do not have matches in the provided topology`, missingGeometries);
-    }
-
     private previousLabelLayouts: Map<string, LabelLayout> | undefined = undefined;
     private appliedPlacedLabels: PlacedLabel<unknown>[] | undefined = undefined;
     override createNodeData() {
@@ -789,7 +747,7 @@ export class MapShapeSeries
             });
         }
 
-        this.warnMissingGeometries(missingGeometries);
+        warnMissingGeometries(this.ctx.logger, missingGeometries);
 
         return {
             itemId: seriesId,
@@ -1178,23 +1136,8 @@ export class MapShapeSeries
         // No animations
     }
 
-    override pickNodeClosestDatum({ x, y }: Point): _ModuleSupport.SeriesNodePickMatch | undefined {
-        let minDistanceSquared = Infinity;
-        let minDatum: _ModuleSupport.SeriesNodeDatum | undefined;
-        let minNode: Node<unknown> | undefined;
-
-        this.datumSelection.each((node, datum) => {
-            const distanceSquared = node.distanceSquared(x, y);
-            if (distanceSquared < minDistanceSquared) {
-                minDistanceSquared = distanceSquared;
-                minDatum = datum;
-                minNode = node;
-            }
-        });
-
-        return minDatum == null || minNode == null
-            ? undefined
-            : { datum: minDatum, distance: Math.sqrt(minDistanceSquared), target: minNode };
+    override pickNodeClosestDatum(point: Point): _ModuleSupport.SeriesNodePickMatch | undefined {
+        return this.pickNodeNearestDistantObject(point, this.datumSelection.nodes());
     }
 
     private _previousDatumMidPoint: { datum: _ModuleSupport.SeriesNodeDatum; point: Point | undefined } | undefined =
@@ -1217,19 +1160,10 @@ export class MapShapeSeries
 
     private legendItemSymbol(datumIndex?: number): _ModuleSupport.LegendSymbolOptions {
         const { dataModel, processedData, options } = this;
-        const { colorKey, fillOpacity, stroke, strokeWidth, strokeOpacity, lineDash, lineDashOffset } = options;
-        const { missingDataFill } = options.colorScale;
+        const { fillOpacity, stroke, strokeWidth, strokeOpacity, lineDash, lineDashOffset } = options;
 
-        let { fill } = options;
-        if (datumIndex != null && this.isColorScaleValid()) {
-            const colorValues = dataModel!.resolveColumnById(this, 'colorValue', processedData!, 'mixed-numeric');
-            const colorValue = colorValues[datumIndex];
-            if (colorValue != null) {
-                fill = this.colorScale.convert(colorValue);
-            } else if (colorKey != null && missingDataFill != null) {
-                fill = missingDataFill;
-            }
-        }
+        const itemColor = mapLegendItemColor(this, options, this.colorScale, dataModel, processedData, datumIndex);
+        const fill = itemColor ?? options.fill;
 
         return {
             marker: {
@@ -1247,67 +1181,15 @@ export class MapShapeSeries
     override getLegendData(
         legendType: _ModuleSupport.ChartLegendType
     ): _ModuleSupport.CategoryLegendDatum[] | _ModuleSupport.GradientLegendDatum[] {
-        const { processedData, dataModel } = this;
-        if (processedData == null || dataModel == null) return [];
+        if (this.processedData == null || this.dataModel == null) return [];
 
-        const { id: seriesId, visible } = this;
-
-        const {
-            title,
-            legendItemName,
-            idKey,
-            idName,
-            colorKey,
-            colorScale: colorScaleProps,
-            showInLegend,
-        } = this.options;
-        const hasColorScale = colorScaleProps.fills.length > 0;
-
-        if (legendType === 'gradient' && colorKey != null && hasColorScale) {
-            return [
-                buildGradientLegendDatum(
-                    this.colorScale,
-                    colorScaleProps.fills,
-                    seriesId,
-                    visible,
-                    this.getFormatterContext('color')
-                ),
-            ];
-        } else if (legendType === 'category') {
-            if (colorScaleProps.mode === 'discrete' && hasColorScale) {
-                return buildColorCategoryLegendData(
-                    this.colorScale,
-                    colorScaleProps.fills,
-                    seriesId,
-                    visible,
-                    colorScaleLegendFormatterContext(this)
-                );
-            }
-            const legendDatum: _ModuleSupport.CategoryLegendDatum = {
-                legendType: 'category',
-                id: seriesId,
-                itemId: seriesId,
-                seriesId,
-                enabled: visible,
-                label: { text: legendItemName ?? title ?? idName ?? this.keyName(idKey) },
-                symbol: this.legendItemSymbol(),
-                legendItemName,
-                hideInLegend: showInLegend === false,
-            };
-            return [legendDatum];
-        } else {
-            return [];
-        }
+        const { idKey, idName } = this.options;
+        const idLabel = idName ?? this.keyName(idKey);
+        return mapLegendData(this, legendType, this.colorScale, idLabel, this.legendItemSymbol());
     }
 
     override getTooltipContent(datumIndex: number): _ModuleSupport.TooltipContent | undefined {
-        const {
-            id: seriesId,
-            dataModel,
-            processedData,
-            options,
-            ctx: { formatManager },
-        } = this;
+        const { id: seriesId, dataModel, processedData, options } = this;
         const { idKey, idName, colorKey, colorName, labelKey, labelName, legendItemName, title, tooltip } = options;
         if (!dataModel || !processedData) return;
 
@@ -1322,54 +1204,11 @@ export class MapShapeSeries
             return;
         }
 
-        const data: _ModuleSupport.TooltipContentDataRow[] = [];
-
-        if (this.isLabelEnabled() && labelKey != null && labelKey !== idKey) {
-            const labelValue = dataModel.resolveColumnById<string>(this, `labelValue`, processedData, 'object')[
-                datumIndex
-            ];
-            const content = formatManager.format(this.callWithContext.bind(this), {
-                type: 'category',
-                value: labelValue,
-                datum,
-                seriesId,
-                legendItemName,
-                key: labelKey,
-                source: 'tooltip',
-                property: 'label',
-                domain: [],
-                boundSeries: this.getFormatterContext('label'),
-            });
-            data.push({ label: labelName, fallbackLabel: this.keyName(labelKey), value: content ?? labelValue });
-        }
-        if (colorValue != null) {
-            const domain = dataModel.getDomain(this, `colorValue`, 'value', processedData).domain;
-            const content = formatManager.format(this.callWithContext.bind(this), {
-                type: 'number',
-                value: colorValue,
-                datum,
-                seriesId,
-                legendItemName,
-                key: colorKey!,
-                source: 'tooltip',
-                property: 'color',
-                domain,
-                boundSeries: this.getFormatterContext('color'),
-                fractionDigits: undefined,
-                visibleDomain: undefined,
-            });
-            const binLabel = findDiscreteColorBinLabel(
-                this.colorScale,
-                options.colorScale.fills,
-                colorValue,
-                formatValue
-            );
-            data.push({
-                label: colorName,
-                fallbackLabel: this.keyName(colorKey!),
-                value: content ?? binLabel ?? String(colorValue),
-            });
-        }
+        const data = mapTooltipRows(this, dataModel, processedData, this.colorScale, (key) => this.keyName(key), {
+            datum,
+            datumIndex,
+            colorValue,
+        });
 
         const format = this.getItemStyle({ datum, datumIndex, colorValue }, false);
 
