@@ -848,6 +848,14 @@ describe('tick label lineHeight', () => {
         const domain = [new Date(2024, 0, 1), new Date(2024, 2, 10)];
         expect(timeIntervalMaxLabelSize(label, primaryLabel, domain, 'day').height).toBe(60);
     });
+
+    it('stops estimating the size of time labels once the render deadline has passed', () => {
+        const label = tickLabelOptions({ format: '%d' });
+        const domain = [new Date(2024, 0, 1), new Date(2024, 2, 10)];
+        expect(() => timeIntervalMaxLabelSize(label, undefined, domain, 'day', undefined, performance.now())).toThrow(
+            'Render deadline exceeded'
+        );
+    });
 });
 
 describe('generateTicks with a configured interval', () => {

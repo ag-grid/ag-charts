@@ -39,6 +39,7 @@ import {
     ZIndexMap,
     arraysEqual,
     callWithContext,
+    checkRenderDeadline,
     clamp,
     clampArray,
     deepFreeze,
@@ -1126,6 +1127,7 @@ export abstract class Axis<
 
         const formatterCache = this.formatterCache;
         return (value: any, index: number, depth?: number): NormalisedTextOrSegments => {
+            checkRenderDeadline(this.scale.renderDeadline);
             const formatParams = this.datumFormatParams(value, params, fractionDigits, timeInterval, dateStyle);
             // For time axis, the datum is aligned. However, for ticks, we don't want to align the datum.
             formatParams.value = value;

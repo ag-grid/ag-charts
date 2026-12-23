@@ -798,7 +798,8 @@ function createTimeLabelData<TScale extends Scale<TDatum, number, TickInterval<T
         primaryLabel,
         niceDomain ?? domain,
         timeInterval,
-        fitOptions
+        fitOptions,
+        options.scale.renderDeadline
     );
 
     const labelData: BoxBounds[] = [];

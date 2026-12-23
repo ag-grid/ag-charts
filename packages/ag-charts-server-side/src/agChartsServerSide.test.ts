@@ -33,9 +33,7 @@ function prepareRenderOptions<T extends AgRenderOptions | AgFinancialChartRender
 function expectOnlyLicenseMessages() {
     for (const method of ['error', 'warn'] as const) {
         const mock = console[method] as Mock;
-        const unexpected = mock.mock.calls
-            .map((args) => String(args[0] ?? ''))
-            .filter((msg) => !msg.startsWith('*'));
+        const unexpected = mock.mock.calls.map((args) => String(args[0] ?? '')).filter((msg) => !msg.startsWith('*'));
         mock.mockClear();
         expect(unexpected).toEqual([]);
     }
@@ -677,7 +675,7 @@ describe('AgChartsServerSide timeout during synchronous work', () => {
     }
 
     function slowFormatter() {
-        return vi.fn(({ value }: { value: unknown }) => {
+        return vi.fn(({ value }: { value?: unknown }) => {
             busyWait(5);
             return String(value);
         });
@@ -712,7 +710,35 @@ describe('AgChartsServerSide timeout during synchronous work', () => {
         expect(formatter.mock.calls.length).toBeLessThan(100);
     });
 
-    it('should stop generating log axis ticks once the timeout passes', async () => {
+    it.each<[string, (formatter: ReturnType<typeof slowFormatter>) => AgRenderOptions['options']]>([
+        [
+            'a grouped category axis',
+            (formatter) => ({
+                data: Array.from({ length: 400 }, (_, i) => ({ x: [`g${i % 20}`, `c${i}`], y: i })),
+                series: [{ type: 'bar', xKey: 'x', yKey: 'y' }],
+                axes: { x: { type: 'grouped-category', label: { formatter } }, y: { type: 'number' } },
+            }),
+        ],
+        [
+            'an angle axis',
+            (formatter) => ({
+                data: Array.from({ length: 400 }, (_, i) => ({ x: `c${i}`, y: i })),
+                series: [{ type: 'radar-line', angleKey: 'x', radiusKey: 'y' }],
+                axes: { angle: { type: 'angle-category', label: { formatter } }, radius: { type: 'radius-number' } },
+            }),
+        ],
+    ])('should stop building the labels of %s once the timeout passes', async (_name, options) => {
+        const formatter = slowFormatter();
+
+        await expect(
+            AgChartsServerSide.render({ options: options(formatter), width: 4000, height: 300, timeout: 200 })
+        ).rejects.toThrow('Render timeout after 200ms');
+
+        expect(formatter.mock.calls.length).toBeGreaterThan(0);
+        expect(formatter.mock.calls.length).toBeLessThan(100);
+    });
+
+    it('should time out while generating the ticks of a log axis with a very large base', async () => {
         const renderOptions: AgRenderOptions = {
             options: {
                 data: [

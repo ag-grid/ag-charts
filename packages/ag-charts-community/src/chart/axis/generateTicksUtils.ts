@@ -906,7 +906,8 @@ export function timeIntervalMaxLabelSize(
     primaryLabel: ChartAxisLabel | undefined,
     domain: Date[],
     timeInterval: AgTimeInterval | AgTimeIntervalUnit,
-    fitOptions?: LabelFit
+    fitOptions?: LabelFit,
+    deadline?: number
 ) {
     const specifier = labelSpecifier(label.format, timeInterval);
 
@@ -925,7 +926,7 @@ export function timeIntervalMaxLabelSize(
     const hierarchyRange =
         hierarchy == null
             ? undefined
-            : intervalRange(hierarchy, new Date(domain[0]), new Date(domain.at(-1)!), { extend: true });
+            : intervalRange(hierarchy, new Date(domain[0]), new Date(domain.at(-1)!), { extend: true, deadline });
 
     const measurer = cachedTextMeasurer(label);
     // Without primary labels, the labels at hierarchy boundaries are secondary labels, fitted as the rest.
@@ -967,6 +968,7 @@ export function timeIntervalMaxLabelSize(
         const lineHeight = primaryLabel?.lineHeight ?? label.lineHeight;
         const primaryFont = lineHeight === label.lineHeight ? label : { ...label, lineHeight };
         for (const date of hierarchyRange) {
+            checkRenderDeadline(deadline);
             const { width, height } = measureFitted(primaryLabelFormatter(date), primaryFont, primaryFitOptions);
 
             maxWidth = Math.max(maxWidth, width + xPadding);

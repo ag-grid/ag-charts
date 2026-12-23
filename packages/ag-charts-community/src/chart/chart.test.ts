@@ -2410,22 +2410,29 @@ describe('render deadline', () => {
         }
     });
 
-    // Runs for about 2s without a deadline.
+    function busyWait(ms: number) {
+        const end = performance.now() + ms;
+        while (performance.now() < end);
+    }
+
     function slowFormatter() {
         return vi.fn(({ value }: { value: unknown }) => {
-            const end = performance.now() + 5;
-            while (performance.now() < end);
+            busyWait(5);
             return String(value);
         });
     }
 
-    function create(deadlineMs: number | undefined, formatter?: ReturnType<typeof slowFormatter>) {
+    function create(
+        deadlineMs: number | undefined,
+        formatter?: ReturnType<typeof slowFormatter>,
+        itemStyler?: AgBarSeriesOptions['itemStyler']
+    ) {
         const container = document.createElement('div');
         document.body.append(container);
         const options: AgCartesianChartOptions = prepareTestOptions(
             {
                 data: Array.from({ length: formatter ? 400 : 3 }, (_, i) => ({ x: `c${i}`, y: i })),
-                series: [{ type: 'bar', xKey: 'x', yKey: 'y' }],
+                series: [{ type: 'bar', xKey: 'x', yKey: 'y', itemStyler }],
                 axes: { x: { type: 'category', label: { formatter } }, y: { type: 'number' } },
             },
             container
@@ -2463,6 +2470,19 @@ describe('render deadline', () => {
             expect(hasRendered(other.container)).toBe(true);
         }
     );
+
+    it('stops at the next update stage when no loop inside a stage checks it', async () => {
+        const itemStyler = vi.fn(() => {
+            busyWait(100);
+            return undefined;
+        });
+        const { proxy, container } = create(60, undefined, itemStyler);
+
+        await expect(proxy.waitForUpdate()).rejects.toThrow('Render deadline exceeded');
+
+        expect(itemStyler).toHaveBeenCalled();
+        expect(hasRendered(container)).toBe(false);
+    });
 
     it('applies in development mode, where the options are cloned', async () => {
         const restoreDebug = setAgChartsDebug('dev');

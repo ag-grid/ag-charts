@@ -11,7 +11,7 @@ import type {
 
 export abstract class AbstractScale<D, R, I = number> implements Scale<D, R, I> {
     logger: Logger = ambientLogger;
-    renderDeadline?: number;
+    renderDeadline: number | undefined = undefined;
 
     abstract readonly type: ScaleType;
     abstract readonly defaultTickCount: number;

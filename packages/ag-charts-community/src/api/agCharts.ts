@@ -331,7 +331,7 @@ class AgChartsInternal {
         optionsMetadata?: ChartInternalOptionMetadata;
         /** Reported as an `error` validation issue once the chart exists - see `optionsArgumentIssue()`. */
         optionsArgumentIssue?: string;
-        /** Only a create supplies one, so an update or an image-export clone never inherits it. */
+        /** Never carried over by an image-export clone, which is a chart of its own. */
         renderDeadline?: number;
         data?: DataServiceRestoredData;
         stripSymbols?: boolean;
