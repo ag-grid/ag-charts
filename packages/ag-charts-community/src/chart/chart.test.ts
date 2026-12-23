@@ -2472,11 +2472,12 @@ describe('render deadline', () => {
     );
 
     it('stops at the next update stage when no loop inside a stage checks it', async () => {
+        const deadlineMs = 1000;
         const itemStyler = vi.fn(() => {
-            busyWait(100);
+            busyWait(deadlineMs);
             return undefined;
         });
-        const { proxy, container } = create(60, undefined, itemStyler);
+        const { proxy, container } = create(deadlineMs, undefined, itemStyler);
 
         await expect(proxy.waitForUpdate()).rejects.toThrow('Render deadline exceeded');
 

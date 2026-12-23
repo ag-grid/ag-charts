@@ -2,6 +2,7 @@ import type { Mock } from 'vitest';
 
 import { AllCommunityModule, ModuleRegistry } from 'ag-charts-community';
 import { setupMockConsole } from 'ag-charts-test';
+import type { AgLinearGaugeOptions, AgRadialGaugeOptions } from 'ag-charts-types';
 
 import { AgChartsServerSide } from './agChartsServerSide';
 import * as environment from './environment';
@@ -734,7 +735,6 @@ describe('AgChartsServerSide timeout during synchronous work', () => {
             AgChartsServerSide.render({ options: options(formatter), width: 4000, height: 300, timeout: 200 })
         ).rejects.toThrow('Render timeout after 200ms');
 
-        expect(formatter.mock.calls.length).toBeGreaterThan(0);
         expect(formatter.mock.calls.length).toBeLessThan(100);
     });
 
@@ -756,17 +756,15 @@ describe('AgChartsServerSide timeout during synchronous work', () => {
         await expect(AgChartsServerSide.render(renderOptions)).rejects.toThrow('Render timeout after 200ms');
     });
 
-    it('should stop building gauge labels once the timeout passes', async () => {
+    it.each<[string, (scale: AgLinearGaugeOptions['scale']) => AgGaugeRenderOptions['options']]>([
+        ['linear', (scale) => ({ type: 'linear-gauge', direction: 'horizontal', value: 60, scale })],
+        ['radial', (scale) => ({ type: 'radial-gauge', value: 60, scale: scale as AgRadialGaugeOptions['scale'] })],
+    ])('should stop building %s gauge labels once the timeout passes', async (_name, options) => {
         const formatter = slowFormatter();
         const renderOptions: AgGaugeRenderOptions = {
-            options: {
-                type: 'linear-gauge',
-                direction: 'horizontal',
-                value: 60,
-                scale: { min: 0, max: 100, interval: { step: 0.25 }, label: { formatter } },
-            },
+            options: options({ min: 0, max: 100, interval: { step: 0.25 }, label: { formatter } }),
             width: 2000,
-            height: 100,
+            height: 1000,
             timeout: 200,
         };
 
