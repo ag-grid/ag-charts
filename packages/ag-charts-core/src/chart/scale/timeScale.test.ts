@@ -12,7 +12,7 @@ import {
 } from '../../time/duration';
 import { TimeScale } from './timeScale';
 
-const intervalParams = (interval: AgTimeInterval | AgTimeIntervalUnit | undefined) => ({
+const intervalParams = (interval: AgTimeInterval | AgTimeIntervalUnit | number | undefined) => ({
     nice: [true, true] as [boolean, boolean],
     interval,
     tickCount: 5,
@@ -279,6 +279,11 @@ describe('TimeScale nice-domain with a configured interval', () => {
             new Date(2024, 0, 10),
             new Date(2026, 10, 20),
         ]);
+    });
+
+    it('keeps the range when a numeric interval is longer than the data span', () => {
+        const domain: [Date, Date] = [new Date(2024, 0, 10), new Date(2025, 6, 10)];
+        expect(scaleOver(domain).niceDomain(intervalParams(2 * durationYear))).toEqual(domain);
     });
 
     it('snaps a sub-interval range out to the configured interval boundaries', () => {
