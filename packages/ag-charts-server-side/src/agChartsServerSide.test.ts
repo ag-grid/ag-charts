@@ -2,7 +2,7 @@ import type { Mock } from 'vitest';
 
 import { AllCommunityModule, ModuleRegistry } from 'ag-charts-community';
 import { setupMockConsole } from 'ag-charts-test';
-import type { AgLinearGaugeOptions, AgRadialGaugeOptions } from 'ag-charts-types';
+import type { AgLinearGaugeOptions } from 'ag-charts-types';
 
 import { AgChartsServerSide } from './agChartsServerSide';
 import * as environment from './environment';
@@ -758,7 +758,7 @@ describe('AgChartsServerSide timeout during synchronous work', () => {
 
     it.each<[string, (scale: AgLinearGaugeOptions['scale']) => AgGaugeRenderOptions['options']]>([
         ['linear', (scale) => ({ type: 'linear-gauge', direction: 'horizontal', value: 60, scale })],
-        ['radial', (scale) => ({ type: 'radial-gauge', value: 60, scale: scale as AgRadialGaugeOptions['scale'] })],
+        ['radial', (scale) => ({ type: 'radial-gauge', value: 60, scale })],
     ])('should stop building %s gauge labels once the timeout passes', async (_name, options) => {
         const formatter = slowFormatter();
         const renderOptions: AgGaugeRenderOptions = {
