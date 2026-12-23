@@ -132,6 +132,21 @@ describe('aggregationRangeFittingPoints', () => {
 
         expect(maxRange).toBeLessThanOrEqual(nextPowerOf2(xValues.length));
     });
+
+    // Epoch times with a smallest gap of 1 ms. 5000 rows are capped at 8192 buckets.
+    const rows = Array.from({ length: 5000 });
+
+    it('gives the cap, not a negative count, for a 14 day range', () => {
+        expect(aggregationRangeFittingPoints(rows, 0, 1_209_600_000, { smallestKeyInterval: 1 })).toBe(8192);
+    });
+
+    it('gives the cap, not zero, for a 26 day range', () => {
+        expect(aggregationRangeFittingPoints(rows, 0, 2_246_400_000, { smallestKeyInterval: 1 })).toBe(8192);
+    });
+
+    it('gives the cap, not 16, for a range just above 2^32', () => {
+        expect(aggregationRangeFittingPoints(rows, 0, 4_294_967_396, { smallestKeyInterval: 1 })).toBe(8192);
+    });
 });
 
 describe('createAggregationIndices', () => {
