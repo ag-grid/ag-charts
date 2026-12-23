@@ -14,7 +14,7 @@ const CAPTION_BOX_THEME_DEFAULTS = {
     },
 };
 
-function hasUserOptionLessThan1(key: string) {
+function someSeries(condition: Operation): Operation {
     return {
         $some: [
             {
@@ -29,19 +29,37 @@ function hasUserOptionLessThan1(key: string) {
                             { $isSeriesType: 'hlc' },
                         ],
                     },
-                    {
-                        $isUserOption: [
-                            `/series/$index/${key}`,
-                            { $lessThan: [{ $path: `/series/$index/${key}` }, 1] },
-                            false,
-                        ],
-                    },
+                    condition,
                 ],
             },
             { $path: '/series' },
         ],
     };
 }
+
+function lessThan1(key: string): Operation {
+    return { $lessThan: [{ $path: `/series/$index/${key}` }, 1] };
+}
+
+function hasUserOptionLessThan1(key: string): Operation {
+    return someSeries({ $isUserOption: [`/series/$index/${key}`, lessThan1(key), false] });
+}
+
+const HAS_TRANSLUCENT_USER_OPTION: Operation = {
+    $or: [
+        hasUserOptionLessThan1('highlight/highlightedItem/opacity'),
+        hasUserOptionLessThan1('highlight/unhighlightedItem/opacity'),
+        hasUserOptionLessThan1('highlight/highlightedSeries/opacity'),
+        hasUserOptionLessThan1('highlight/unhighlightedSeries/opacity'),
+        hasUserOptionLessThan1('fillOpacity'),
+        hasUserOptionLessThan1('marker/fillOpacity'),
+    ],
+};
+
+/** The highlight drawing mode for a theme whose own series fills are translucent, not only those the user makes so. */
+export const TRANSLUCENT_THEME_HIGHLIGHT_DRAWING_MODE: Operation = {
+    $if: [{ $or: [HAS_TRANSLUCENT_USER_OPTION, someSeries(lessThan1('fillOpacity'))] }, 'overlay', 'cutout'],
+};
 
 /**
  * Shared chart-level theme defaults composed into every chart-type module's
@@ -132,22 +150,7 @@ export const commonChartThemeTemplate = {
     highlight: {
         enabled: true,
         mode: INTERACTION_MODE_THEME_DEFAULTS.highlightMode,
-        drawingMode: {
-            $if: [
-                {
-                    $or: [
-                        hasUserOptionLessThan1('highlight/highlightedItem/opacity'),
-                        hasUserOptionLessThan1('highlight/unhighlightedItem/opacity'),
-                        hasUserOptionLessThan1('highlight/highlightedSeries/opacity'),
-                        hasUserOptionLessThan1('highlight/unhighlightedSeries/opacity'),
-                        hasUserOptionLessThan1('fillOpacity'),
-                        hasUserOptionLessThan1('marker/fillOpacity'),
-                    ],
-                },
-                'overlay',
-                'cutout',
-            ],
-        },
+        drawingMode: { $if: [HAS_TRANSLUCENT_USER_OPTION, 'overlay', 'cutout'] },
     },
     tooltip: {
         enabled: true,

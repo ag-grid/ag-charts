@@ -80,6 +80,19 @@ type OperationResolver = (
     values: Array<VertexInterface>
 ) => unknown;
 
+/** The arguments an operation takes once a theme's value is set over it, or `undefined` for the value to replace it. */
+type ThemeValueMerge = (
+    value: unknown,
+    args: ReadonlyArray<any>,
+    merge: (value: PlainObject, defaultValue: any) => unknown
+) => Array<unknown> | undefined;
+
+interface TransformOperationDefinition {
+    resolve: OperationResolver;
+    /** How a theme's own value combines with a series or module default that is this operation. */
+    themeValue: ThemeValueMerge | 'replace';
+}
+
 export function getOperation(
     value: unknown,
     warnings: Pick<OptionsGraphInterface, 'warnOnce'>,
@@ -1030,23 +1043,33 @@ enum TransformOperation {
     Value = '$value',
 }
 
-const transformOperations: Record<TransformOperation, OperationFns> = {
-    $apply: applyOperation,
-    $applyCycle: applyCycleOperation,
-    $applyLineDash: applyLineDashOperation,
-    $applyPadding: applyPaddingOperation,
-    $applySwitch: applySwitchOperation,
-    $applyTheme: applyThemeOperation,
-    $applyLeadTheme: applyLeadThemeOperation,
-    $clone: cloneOperation,
-    $findFirstSiblingNotOperation: findFirstSiblingNotOperationOperation,
-    $map: mapOperation,
-    $merge: mergeOperation,
-    $omit: omitOperation,
-    $size: sizeOperation,
-    $shallow: shallowOperation,
-    $shallowSimple: shallowSimpleOperation,
-    $value: valueOperation,
+const transformOperations: Record<TransformOperation, TransformOperationDefinition> = {
+    $apply: {
+        resolve: applyOperation,
+        themeValue: (value, [object, ...rest], merge) =>
+            isValueObject(value) ? [merge(value, object), ...rest] : undefined,
+    },
+    $applyCycle: {
+        resolve: applyCycleOperation,
+        themeValue: (value, [, ...rest]) => (isArray(value) ? [value, ...rest] : undefined),
+    },
+    $applyLineDash: { resolve: applyLineDashOperation, themeValue: (value, [, ...rest]) => [value, ...rest] },
+    $applyPadding: { resolve: applyPaddingOperation, themeValue: (value, [defaultValue]) => [defaultValue, value] },
+    $applySwitch: { resolve: applySwitchOperation, themeValue: 'replace' },
+    $applyTheme: { resolve: applyThemeOperation, themeValue: 'replace' },
+    $applyLeadTheme: { resolve: applyLeadThemeOperation, themeValue: 'replace' },
+    $clone: { resolve: cloneOperation, themeValue: 'replace' },
+    $findFirstSiblingNotOperation: { resolve: findFirstSiblingNotOperationOperation, themeValue: 'replace' },
+    $map: { resolve: mapOperation, themeValue: 'replace' },
+    $merge: {
+        resolve: mergeOperation,
+        themeValue: (value, args) => (isValueObject(value) ? [value, ...args] : undefined),
+    },
+    $omit: { resolve: omitOperation, themeValue: 'replace' },
+    $size: { resolve: sizeOperation, themeValue: 'replace' },
+    $shallow: { resolve: shallowOperation, themeValue: 'replace' },
+    $shallowSimple: { resolve: shallowSimpleOperation, themeValue: 'replace' },
+    $value: { resolve: valueOperation, themeValue: 'replace' },
 };
 
 function applyOperation(graph: OptionsGraphInterface, vertex: VertexInterface, values: Array<VertexInterface>) {
@@ -1221,7 +1244,7 @@ function expandPaddingValue(value: unknown): PlainObject | undefined {
 }
 
 function applyPaddingOperation(graph: OptionsGraphInterface, vertex: VertexInterface, values: Array<VertexInterface>) {
-    const [defaultValueVertex] = values;
+    const [defaultValueVertex, themeValueVertex] = values;
 
     const pathArray = graph.getPathArray(vertex);
     const userOption = graph.dangerouslyGetUserOption(pathArray);
@@ -1231,8 +1254,15 @@ function applyPaddingOperation(graph: OptionsGraphInterface, vertex: VertexInter
     const overrideOption =
         graph.dangerouslyGetThemeOverride(pathArray) ?? graph.dangerouslyGetThemeOverride(withoutIndices(pathArray));
 
+    // First added wins on an edge, so the theme's sides go in ahead of the default's.
+    const themeValue =
+        themeValueVertex == null ? undefined : expandPaddingValue(graph.resolveVertexValue(vertex, themeValueVertex));
+    if (themeValue) {
+        graph.graftObject(vertex, themeValue, undefined, DEFAULTS_EDGE);
+    }
+
     const defaultValue = graph.resolveVertexValue(vertex, defaultValueVertex);
-    const expandedDefaultValue = expandPaddingValue(defaultValue);
+    const expandedDefaultValue = expandPaddingValue(defaultValue) ?? themeValue;
 
     if (expandedDefaultValue == null) return;
 
@@ -1634,4 +1664,50 @@ const operationTypes = new Set(Object.keys(operations));
 
 export function isOperation(value: unknown): value is Operation {
     return operationTypes.has(value as Operation);
+}
+
+function operationKey(value: PlainObject): Operation | undefined {
+    const [key] = Object.keys(value);
+    return isOperation(key) ? key : undefined;
+}
+
+function isValueObject(value: unknown): value is PlainObject {
+    return isPlainObject(value) && operationKey(value) == null;
+}
+
+/**
+ * Merges a theme's own values over the series and module defaults. A default that is an operation is replaced, unless
+ * the operation declares how it takes the theme's value.
+ */
+export function mergeThemeValues(themeValues: PlainObject, defaults: PlainObject): PlainObject {
+    const result = { ...defaults };
+    for (const key of Object.keys(themeValues)) {
+        if (themeValues[key] !== undefined) {
+            result[key] = mergeThemeValue(themeValues[key], defaults[key]);
+        }
+    }
+    return result;
+}
+
+function mergeThemeValue(value: unknown, defaultValue: unknown): unknown {
+    if (!isPlainObject(defaultValue)) return value;
+
+    const operation = operationKey(defaultValue);
+    if (operation == null) {
+        return isValueObject(value) ? mergeThemeValues(value, defaultValue) : value;
+    }
+
+    if (!isTransformOperation(operation)) return value;
+    if (isPlainObject(value) && operationKey(value) === operation) return value;
+
+    const { themeValue } = transformOperations[operation];
+    if (themeValue === 'replace') return value;
+
+    const args = defaultValue[operation];
+    const mergedArgs = themeValue(value, isArray(args) ? args : [args], mergeThemeValue);
+    return mergedArgs == null ? value : { [operation]: mergedArgs };
+}
+
+function isTransformOperation(operation: Operation): operation is TransformOperation {
+    return operation in transformOperations;
 }

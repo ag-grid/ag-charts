@@ -1,15 +1,20 @@
 import { type ModuleScope, getSequentialColors } from 'ag-charts-core';
-import type { AgChartAllThemeParams, AgChartPrivateThemeParams, AgChartTheme, WithThemeParams } from 'ag-charts-types';
+import type {
+    AgChartAllThemeParams,
+    AgChartPrivateThemeParams,
+    AgChartTheme,
+    AgThemeOverrides,
+    WithThemeParams,
+} from 'ag-charts-types';
 
 import type { ThemeParamDefaults } from './chartTheme';
 import { DarkTheme } from './darkTheme';
 import {
-    FIBONACCI_STROKES_DARK,
-    OPAL_NAVIGATOR_TRACK_FILL_OPACITY_DARK,
     OPAL_PRIVATE_THEME_PARAMETERS,
     OPAL_THEME_PARAMETERS,
+    OPAL_THEME_TEMPLATE,
     mixHexColors,
-    withOpalTheme,
+    withOpalPalette,
 } from './opalThemeOverrides';
 
 const OPAL_DARK_BACKGROUND = '#000';
@@ -43,19 +48,11 @@ const OPAL_DARK_STROKES = {
 
 export class OpalDark extends DarkTheme {
     constructor(options: AgChartTheme = {}, presetName?: string, moduleRegistry?: ModuleScope) {
-        super(
-            withOpalTheme(
-                options,
-                OPAL_DARK_FILLS,
-                OPAL_DARK_STROKES,
-                FIBONACCI_STROKES_DARK,
-                OPAL_NAVIGATOR_TRACK_FILL_OPACITY_DARK,
-                presetName,
-                moduleRegistry
-            ),
-            presetName,
-            moduleRegistry
-        );
+        super(withOpalPalette(options, OPAL_DARK_FILLS, OPAL_DARK_STROKES), presetName, moduleRegistry);
+    }
+
+    protected override getThemeTemplate(): WithThemeParams<AgThemeOverrides> {
+        return OPAL_THEME_TEMPLATE;
     }
 
     override getDefaultColors() {

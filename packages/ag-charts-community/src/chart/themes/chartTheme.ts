@@ -41,6 +41,7 @@ import type {
 } from 'ag-charts-types';
 
 import { type PaletteType, paletteType } from '../../module/coreModulesTypes';
+import { mergeThemeValues } from '../../module/optionsGraphOperations';
 import { DEFAULT_FILLS, DEFAULT_STROKES, type DefaultColors } from './defaultColors';
 
 // If this changes, update plugins/ag-charts-generate-chart-thumbnail/src/executors/generate/generator/constants.ts
@@ -58,28 +59,6 @@ export function isPresetOverridesType(type: string): type is keyof AgPresetOverr
 /** `typeTheme` without the series keys that a preset treats as theme defaults (`removeThemeSeriesKeys`). */
 function withoutSeriesKeys<T extends { series?: object }>(typeTheme: T, keys: readonly string[]): T {
     return typeTheme.series == null ? typeTheme : { ...typeTheme, series: without(typeTheme.series, keys) };
-}
-
-/**
- * Takes the series keys that a preset treats as theme defaults off a built-in theme's own overrides, so that the theme
- * sits beneath a preset's derived values as the series theme template does. The user's overrides always apply, so only
- * a theme's own overrides belong here, and every built-in theme that has some must pass them through this before the
- * user's are merged over them: a theme that does not brings back a theme default outranking the preset.
- */
-export function withoutPresetThemeSeriesKeys<T extends object>(
-    overrides: T,
-    presetName: string | undefined,
-    moduleRegistry: ModuleScope = ModuleRegistry.resolveModuleScope()
-): T {
-    const keys = presetName == null ? undefined : moduleRegistry.getPresetModule(presetName)?.removeThemeSeriesKeys;
-    if (keys == null || keys.length === 0) return overrides;
-
-    const result: PlainObject = {};
-    for (const type of Object.keys(overrides)) {
-        const typeTheme = (overrides as PlainObject)[type];
-        result[type] = typeTheme == null ? typeTheme : withoutSeriesKeys(typeTheme, keys);
-    }
-    return result as T;
 }
 
 /**
@@ -344,6 +323,11 @@ export class ChartTheme {
             axisSelectedBandFillOpacity: 0.2,
             captionLayoutStyle: 'block',
             captionAlignment: 'center',
+            annotationShadingOpacity: 0.075,
+            annotationFibonacciFillOpacity: 0.15,
+            annotationQuickMeasurerFillOpacity: 0.2,
+            financialAnnotationShadingOpacity: 0.2,
+            financialNavigatorHandleHeight: 46,
         };
     }
 
@@ -358,6 +342,7 @@ export class ChartTheme {
         if (overrides) {
             this.processOverrides(presets, overrides, moduleRegistry);
         }
+        this.applyPresetThemeTemplate(presets);
 
         const { fills, strokes, sequentialColors, ...otherColors } = this.getDefaultColors();
         const defaultFills = Object.values(fills);
@@ -419,6 +404,16 @@ export class ChartTheme {
         }
     }
 
+    /** Gauge themes are read by the gauge preset rather than through `config`, so the theme's own go beneath the user's. */
+    private applyPresetThemeTemplate(presets: Record<string, any>) {
+        const themeTemplate: PlainObject = this.getThemeTemplate();
+        for (const type of Object.keys(PRESET_OVERRIDES_TYPES)) {
+            if (themeTemplate[type] != null) {
+                presets[type] = mergeDefaultsShallowOperations(presets[type], themeTemplate[type]);
+            }
+        }
+    }
+
     private createChartConfigPerChartType(config: AgChartThemeOverrides, moduleRegistry: ModuleScope) {
         for (const chartModule of moduleRegistry.listModulesByType(ModuleType.Chart)) {
             for (const seriesModule of moduleRegistry.listModulesByType(ModuleType.Series)) {
@@ -435,16 +430,7 @@ export class ChartTheme {
     ): { config: AgChartThemeOverrides; chartDefaults: Record<string, object> } {
         const presetModule = presetName == null ? undefined : moduleRegistry.getPresetModule(presetName);
         const presetTemplate = presetModule?.themeTemplate;
-
-        const getChartTypeDefaults = (chartType: string) =>
-            mergeDefaultsShallowOperations(
-                { axes: {} },
-                presetTemplate?.common,
-                ...contributedThemeTemplates(moduleRegistry, 'chart', (c) =>
-                    contributionMatchesChartType(c, chartType)
-                ),
-                moduleRegistry.getChartModule(chartType)?.themeTemplate
-            );
+        const themeTemplate: PlainObject = this.getThemeTemplate();
 
         const applyAxisTemplates = (entry: { axes?: object }, chartType: string) => {
             const axes = entry.axes as Record<string, object>;
@@ -458,26 +444,42 @@ export class ChartTheme {
             }
         };
 
-        const getOverridesByType = (chartType: ChartType, seriesTypes: string[]) => {
-            const result: Record<string, { series?: object; axes?: object }> = {};
-            const chartTypeDefaults = getChartTypeDefaults(chartType);
+        // Lowest priority first: the series and module defaults, the theme's own values, then the preset's.
+        const getThemeDefaults = (chartType: string, seriesType?: string): { series?: object; axes?: object } => {
+            const defaults: { axes: object } = mergeDefaultsShallowOperations(
+                { axes: {} },
+                seriesType == null ? undefined : getSeriesThemeTemplate(seriesType, moduleRegistry),
+                ...contributedThemeTemplates(moduleRegistry, 'chart', (c) =>
+                    contributionMatchesChartType(c, chartType)
+                ),
+                moduleRegistry.getChartModule(chartType)?.themeTemplate
+            );
+            applyAxisTemplates(defaults, chartType);
 
+            const { common } = themeTemplate;
+            const themeValues = mergeDefaultsShallowOperations(
+                seriesType == null || isPresetOverridesType(seriesType) ? undefined : themeTemplate[seriesType],
+                common != null && chartType !== 'cartesian' ? without(common, ['zoom', 'navigator']) : common
+            );
+
+            return mergeDefaultsShallowOperations(
+                seriesType == null ? undefined : (presetTemplate as any)?.[seriesType],
+                presetTemplate?.common,
+                mergeThemeValues(themeValues, defaults)
+            );
+        };
+
+        const getDefaultsByType = (chartType: ChartType, seriesTypes: string[]) => {
+            const result: Record<string, { series?: object; axes?: object }> = {};
             for (const seriesType of seriesTypes) {
-                result[seriesType] = mergeDefaultsShallowOperations(
-                    (presetTemplate as any)?.[seriesType],
-                    getSeriesThemeTemplate(seriesType, moduleRegistry),
-                    result[seriesType] ?? chartTypeDefaults
-                );
+                result[seriesType] = getThemeDefaults(chartType, seriesType);
 
                 // Remove these keys from the compiled theme to treat them as `undefined` in the preset theme with
                 // priority over the series theme.
                 if (presetModule?.removeThemeSeriesKeys) {
                     result[seriesType] = withoutSeriesKeys(result[seriesType], presetModule.removeThemeSeriesKeys);
                 }
-
-                applyAxisTemplates(result[seriesType], chartType);
             }
-
             return result;
         };
 
@@ -486,16 +488,23 @@ export class ChartTheme {
 
         const chartDefaults: Record<string, object> = {};
         for (const { name } of moduleRegistry.listModulesByType(ModuleType.Chart)) {
-            chartDefaults[name] = getChartTypeDefaults(name);
-            applyAxisTemplates(chartDefaults[name], name);
+            chartDefaults[name] = getThemeDefaults(name);
         }
 
         const config = mergeDefaultsShallowOperations(
             ...Object.keys(seriesByChartType).map((chartType) =>
-                getOverridesByType(chartType as ChartType, seriesByChartType[chartType]?.map((s) => s.name) ?? [])
+                getDefaultsByType(chartType as ChartType, seriesByChartType[chartType]?.map((s) => s.name) ?? [])
             )
         );
         return { config, chartDefaults };
+    }
+
+    /**
+     * The theme's own option values, which take priority over the series and module defaults, but not over a preset's
+     * values or the user's overrides. They are cached per class, so they must not depend on the instance's options.
+     */
+    protected getThemeTemplate(): WithThemeParams<AgThemeOverrides> {
+        return {};
     }
 
     protected getDefaultColors(): DefaultColors {

@@ -74,7 +74,10 @@ const axisLabel: WithThemeParams<AgCrossLineAxisLabel> = {
     visible: axisVisible(DEFAULT_AXIS_VISIBILITY.crossLine),
 };
 
-const background = { fill: { $ref: 'foregroundColor' }, fillOpacity: 0.075 } as const;
+const background = {
+    fill: { $ref: 'foregroundColor' },
+    fillOpacity: { $ref: 'annotationShadingOpacity' },
+} as const;
 
 // The labels and shading use the annotation colour, not the colours that a user picks for an annotation.
 const axes: WithThemeParams<AgAnnotationAxes> = {
@@ -132,7 +135,7 @@ const fibonacci: WithThemeParams<AgFibonacciAnnotationStyles> = {
     ...axes,
     strokes: { $shallowSimple: DEFAULT_FIBONACCI_STROKES },
     rangeStroke: { $ref: 'foregroundColor' },
-    fillOpacity: 0.15,
+    fillOpacity: { $ref: 'annotationFibonacciFillOpacity' },
     handle: { ...handle },
     text: { ...lineText, position: 'center' },
     label: {
@@ -315,7 +318,7 @@ export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = 
         color: { $ref: 'textColor' },
         handle: { ...handle },
         fill: { $ref: 'foregroundColor' },
-        fillOpacity: 0.075,
+        fillOpacity: { $ref: 'annotationShadingOpacity' },
     },
     comment: {
         ...axes,
@@ -381,7 +384,7 @@ export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = 
         up: {
             ...stroke,
             fill: { $ref: 'annotationColor' },
-            fillOpacity: 0.2,
+            fillOpacity: { $ref: 'annotationQuickMeasurerFillOpacity' },
             handle: { ...handle },
             statistics: {
                 ...MEASURER_STATISTICS_THEME,
@@ -395,7 +398,7 @@ export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = 
             ...stroke,
             stroke: '#e35c5c',
             fill: '#e35c5c',
-            fillOpacity: 0.2,
+            fillOpacity: { $ref: 'annotationQuickMeasurerFillOpacity' },
             handle: {
                 ...handle,
                 stroke: '#e35c5c',

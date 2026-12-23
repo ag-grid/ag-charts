@@ -1,14 +1,19 @@
 import { type ModuleScope, getSequentialColors } from 'ag-charts-core';
-import type { AgChartAllThemeParams, AgChartPrivateThemeParams, AgChartTheme, WithThemeParams } from 'ag-charts-types';
+import type {
+    AgChartAllThemeParams,
+    AgChartPrivateThemeParams,
+    AgChartTheme,
+    AgThemeOverrides,
+    WithThemeParams,
+} from 'ag-charts-types';
 
 import { ChartTheme, type ThemeParamDefaults } from './chartTheme';
 import {
-    FIBONACCI_STROKES_LIGHT,
-    OPAL_NAVIGATOR_TRACK_FILL_OPACITY_LIGHT,
     OPAL_PRIVATE_THEME_PARAMETERS,
     OPAL_THEME_PARAMETERS,
+    OPAL_THEME_TEMPLATE,
     mixHexColors,
-    withOpalTheme,
+    withOpalPalette,
 } from './opalThemeOverrides';
 
 const OPAL_LIGHT_BACKGROUND = '#fff';
@@ -42,19 +47,11 @@ const OPAL_LIGHT_STROKES = {
 
 export class OpalLight extends ChartTheme {
     constructor(options: AgChartTheme = {}, presetName?: string, moduleRegistry?: ModuleScope) {
-        super(
-            withOpalTheme(
-                options,
-                OPAL_LIGHT_FILLS,
-                OPAL_LIGHT_STROKES,
-                FIBONACCI_STROKES_LIGHT,
-                OPAL_NAVIGATOR_TRACK_FILL_OPACITY_LIGHT,
-                presetName,
-                moduleRegistry
-            ),
-            presetName,
-            moduleRegistry
-        );
+        super(withOpalPalette(options, OPAL_LIGHT_FILLS, OPAL_LIGHT_STROKES), presetName, moduleRegistry);
+    }
+
+    protected override getThemeTemplate(): WithThemeParams<AgThemeOverrides> {
+        return OPAL_THEME_TEMPLATE;
     }
 
     override getDefaultColors() {
