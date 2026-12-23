@@ -108,14 +108,9 @@ export function createNumberFormatter(format: string | FormatterOptions) {
         } else {
             effectivePrecision = defaultFormatterPrecision;
         }
-        let bigIntDigits: string | undefined;
-        let value: number;
-        if (typeof n === 'bigint') {
-            value = Number(n);
-            bigIntDigits = formatBigIntDigits(n, value, type, precisionIsNaN, effectivePrecision);
-        } else {
-            value = n;
-        }
+        const value = Number(n);
+        const bigIntDigits =
+            typeof n === 'bigint' ? formatBigIntDigits(n, type, precisionIsNaN, effectivePrecision) : undefined;
         let result = bigIntDigits ?? formatBody(value, effectivePrecision);
         if (trim) {
             result = removeTrailingZeros(result);
@@ -147,38 +142,34 @@ export function createNumberFormatter(format: string | FormatterOptions) {
     };
 }
 
-/** The digits of a bigint for the types that show every digit, or `undefined` for a type that rounds. */
+/** Every digit of a bigint, or `undefined` for a type that rounds, unless the value is beyond the number range. */
 function formatBigIntDigits(
     n: bigint,
-    narrowed: number,
     type: string | undefined,
     precisionIsNaN: boolean,
     precision: number
 ): string | undefined {
     const abs = n < 0n ? -n : n;
+    const digits = type === '%' || type === 'p' ? abs * 100n : abs;
     switch (type) {
         case 'f':
         case 'F':
-            return addFractionZeros(abs, precision);
+            return addFractionZeros(digits, precision);
         case '%':
-            return addFractionZeros(abs * 100n, precisionIsNaN ? 0 : precision);
+            return addFractionZeros(digits, precisionIsNaN ? 0 : precision);
         case 'd':
-            return abs.toString();
+            return digits.toString();
         case 'b':
-            return abs.toString(2);
+            return digits.toString(2);
         case 'o':
-            return abs.toString(8);
+            return digits.toString(8);
         case 'x':
-            return abs.toString(16);
+            return digits.toString(16);
         case 'X':
-            return abs.toString(16).toUpperCase();
-        case 'p':
-            return Number.isFinite(narrowed * 100) ? undefined : (abs * 100n).toString();
-        case 'n':
-        case undefined:
-            if (precisionIsNaN) return abs.toString();
+            return digits.toString(16).toUpperCase();
     }
-    return Number.isFinite(narrowed) ? undefined : abs.toString();
+    const showsEveryDigit = precisionIsNaN && (type == null || type === 'n');
+    return showsEveryDigit || !Number.isFinite(Number(digits)) ? digits.toString() : undefined;
 }
 
 function addFractionZeros(n: bigint, precision: number) {

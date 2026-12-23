@@ -10,11 +10,10 @@ import {
 
 describe('tickFormat', () => {
     test('formats a bigint tick with the chart-wide en-US grouping', () => {
-        // Bigint ticks must pin en-US grouping to match createNumberFormatter, regardless of the
-        // runtime's default locale.
         const format = tickFormat([0, 1]);
 
         expect(format!(9_007_199_254_740_993n)).toBe('9,007,199,254,740,993');
+        expect(format!(-9_007_199_254_740_993n)).toBe('-9,007,199,254,740,993');
     });
 
     test('applies the user tick format prefix and suffix to a bigint tick', () => {
@@ -25,15 +24,17 @@ describe('tickFormat', () => {
         expect(format!(9_007_199_254_740_993n)).toBe('$9,007,199,254,740,993 USD');
     });
 
+    test('keeps every digit of a bigint tick in a format of type n', () => {
+        const ticks = [9_007_199_254_740_993n, 9_007_199_254_740_995n];
+
+        expect(ticks.map(tickFormat(ticks, 'n')!)).toEqual(['9007199254740993', '9007199254740995']);
+    });
+
     test('derives the precision from bigint ticks as from number ticks', () => {
         const ticks = [0n, 5_000_000n, 10_000_000n, 12_500_000n];
 
         expect(ticks.map(tickFormat(ticks, 's')!)).toEqual(['0', '5.00M', '10.0M', '12.5M']);
         expect(ticks.map(tickFormat(ticks, '~s')!)).toEqual(['0', '5M', '10M', '12.5M']);
-    });
-
-    test('formats a bigint tick with no format the same as other unformatted values', () => {
-        expect(tickFormat([0n, 1n])!(-9_007_199_254_740_993n)).toBe('-9,007,199,254,740,993');
     });
 });
 

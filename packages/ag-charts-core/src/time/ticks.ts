@@ -201,11 +201,11 @@ export function tickFormat(
     const options = parseNumberFormat(format ?? ',f');
     if (options == null) return;
 
-    // Created before a precision is derived from the ticks, which would round a bigint in an untyped format.
+    // Created before a precision is derived from the ticks, which would round a bigint in these formats.
     let bigIntFormatter: ((n: bigint) => string) | undefined;
     if (format == null) {
         bigIntFormatter = formatValue;
-    } else if (options.type == null) {
+    } else if (options.type == null || options.type === 'n') {
         bigIntFormatter = createNumberFormatter(options);
     }
 
