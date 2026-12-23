@@ -595,7 +595,7 @@ export function createAggregationIndices(
                     cachedYMaxValue = yMax;
                 }
             } else {
-                // Slow path: bucket has values, need comparisons
+                // Slow path: bucket has values, need comparisons. It can still have no valid y (index -1).
                 if (scaledX < cachedXMinValue) {
                     cachedXMinIndex = datumIndex;
                     cachedXMinValue = scaledX;
@@ -604,11 +604,11 @@ export function createAggregationIndices(
                     cachedXMaxIndex = datumIndex;
                     cachedXMaxValue = scaledX;
                 }
-                if (yMinValid && yMin < cachedYMinValue) {
+                if (yMin < cachedYMinValue || (cachedYMinIndex === -1 && yMinValid)) {
                     cachedYMinIndex = datumIndex;
                     cachedYMinValue = yMin;
                 }
-                if (yMaxValid && yMax > cachedYMaxValue) {
+                if (yMax > cachedYMaxValue || (cachedYMaxIndex === -1 && yMaxValid)) {
                     cachedYMaxIndex = datumIndex;
                     cachedYMaxValue = yMax;
                 }
@@ -663,11 +663,11 @@ export function createAggregationIndices(
                     negCachedXMaxIndex = datumIndex;
                     negCachedXMaxValue = scaledX;
                 }
-                if (yMinValid && yMin < negCachedYMinValue) {
+                if (yMin < negCachedYMinValue || (negCachedYMinIndex === -1 && yMinValid)) {
                     negCachedYMinIndex = datumIndex;
                     negCachedYMinValue = yMin;
                 }
-                if (yMaxValid && yMax > negCachedYMaxValue) {
+                if (yMax > negCachedYMaxValue || (negCachedYMaxIndex === -1 && yMaxValid)) {
                     negCachedYMaxIndex = datumIndex;
                     negCachedYMaxValue = yMax;
                 }
@@ -767,15 +767,18 @@ export function compactAggregationIndices(
         nextValueData[aggIndex + AGGREGATION_INDEX_X_MAX] = valueData[xMaxAggIndex + AGGREGATION_INDEX_X_MAX];
         nextMidpointData[i] = (xMinIndex + xMaxIndex) >> 1;
 
+        // Checked per y slot, not with index1Unset: a bucket can have an x but no valid y.
         const yMinAggIndex =
-            index1Unset || valueData[index0 + AGGREGATION_INDEX_Y_MIN] < valueData[index1 + AGGREGATION_INDEX_Y_MIN]
+            indexData[index1 + AGGREGATION_INDEX_Y_MIN] === AGGREGATION_INDEX_UNSET ||
+            valueData[index0 + AGGREGATION_INDEX_Y_MIN] < valueData[index1 + AGGREGATION_INDEX_Y_MIN]
                 ? index0
                 : index1;
         nextIndexData[aggIndex + AGGREGATION_INDEX_Y_MIN] = indexData[yMinAggIndex + AGGREGATION_INDEX_Y_MIN];
         nextValueData[aggIndex + AGGREGATION_INDEX_Y_MIN] = valueData[yMinAggIndex + AGGREGATION_INDEX_Y_MIN];
 
         const yMaxAggIndex =
-            index1Unset || valueData[index0 + AGGREGATION_INDEX_Y_MAX] > valueData[index1 + AGGREGATION_INDEX_Y_MAX]
+            indexData[index1 + AGGREGATION_INDEX_Y_MAX] === AGGREGATION_INDEX_UNSET ||
+            valueData[index0 + AGGREGATION_INDEX_Y_MAX] > valueData[index1 + AGGREGATION_INDEX_Y_MAX]
                 ? index0
                 : index1;
         nextIndexData[aggIndex + AGGREGATION_INDEX_Y_MAX] = indexData[yMaxAggIndex + AGGREGATION_INDEX_Y_MAX];
