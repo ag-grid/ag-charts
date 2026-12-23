@@ -16,7 +16,8 @@ export function calculateNiceSecondaryAxis<D extends number>(
     domain: D[],
     primaryTickCount: AxisPrimaryTickCount,
     reverse: boolean,
-    visibleRange: [number, number]
+    visibleRange: [number, number],
+    deadline?: number
 ): { domain: D[]; ticks: number[] } {
     // Make secondary axis domain nice using strict tick count, matching the tick count from the primary axis.
     // This is to make the secondary axis grid lines/ tick positions align with the ones from the primary axis.
@@ -32,7 +33,7 @@ export function calculateNiceSecondaryAxis<D extends number>(
 
         // Single value in the primary axis
         const tickCount = 5 * Math.pow(2, -Math.ceil(Math.log2(visibleRange[1] - visibleRange[0])));
-        const { ticks } = createTicks(start, stop, tickCount, undefined, undefined, visibleRange);
+        const { ticks } = createTicks(start, stop, tickCount, undefined, undefined, visibleRange, deadline);
 
         const d = [scale.toDomain(start), scale.toDomain(stop)];
         if (reverse) d.reverse();

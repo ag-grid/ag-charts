@@ -66,6 +66,8 @@ export interface Scale<D, R, I = number> {
      * interpolation scales — so a warning is never silently dropped.
      */
     logger: Logger;
+    /** The owning chart's render deadline, injected alongside `logger`. */
+    renderDeadline?: number;
     readonly type: ScaleType;
     readonly defaultTickCount: number;
     domain: D[];

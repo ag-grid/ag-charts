@@ -7,6 +7,7 @@ import type {
     ModuleInstance,
     NormalisedTextOrSegments,
     RegistryRevision,
+    RenderDeadlineExceededError,
     Scene,
     SeriesChangeType,
 } from 'ag-charts-core';
@@ -27,6 +28,7 @@ import {
     TranslatableGroup,
     ZIndexMap,
     callWithContext,
+    checkRenderDeadline,
     createId,
     debouncedCallback,
     enterpriseRegistry,
@@ -36,6 +38,7 @@ import {
     isFiniteNumber,
     isInputPending,
     isObject,
+    isRenderDeadlineExceededError,
     joinElementIds,
     mergeDefaults,
     moduleMatchesChartType,
@@ -346,6 +349,7 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
         const container = resources?.container ?? options.processedOptions.container ?? undefined;
         const styleContainer = resources?.styleContainer ?? options.specialOverrides.styleContainer;
         const skipCss = options.specialOverrides.skipCss;
+        this.renderDeadline = options.specialOverrides.renderDeadline;
         if (scene) {
             this._firstAutoSize = false;
             this._lastAutoSize = [scene.width, scene.height, scene.pixelRatio];
@@ -379,6 +383,7 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
             logger: options.logger,
             moduleRegistry: options.moduleRegistry,
             updateMutex: this.updateMutex,
+            renderDeadline: this.renderDeadline,
             cssColorExpressions: options.cssColors?.watched(),
         }));
         this.data = DataSet.empty(ctx.logger);
@@ -825,6 +830,9 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
     private runningUpdateType: ChartUpdateType = ChartUpdateType.NONE;
     private currentProcessingUpdateType: ChartUpdateType = ChartUpdateType.NONE;
     private updateShortcutCount = 0;
+    private readonly renderDeadline: number | undefined;
+    /** Kept for the chart's life, as every later update would pass the same deadline. */
+    private renderDeadlineError: RenderDeadlineExceededError | undefined;
     private readonly seriesToUpdate: Set<ISeries<any, any, any>> = new Set();
     private readonly updateMutex = new Mutex();
     private clearCallbackCacheOnUpdate: boolean = false;
@@ -922,7 +930,11 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
             });
             completed = reEvaluatesCallbacks && this.updateShortcutCount === 0;
         } catch (error) {
-            this.ctx.logger.error(error);
+            if (isRenderDeadlineExceededError(error)) {
+                this.renderDeadlineError = error;
+            } else {
+                this.ctx.logger.error(error);
+            }
             this.runningUpdateType = ChartUpdateType.NONE;
             this._performUpdateNotify.notify();
         } finally {
@@ -1124,6 +1136,8 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
         const maxShortcuts = 3;
 
         if (this.destroyed) return true;
+
+        checkRenderDeadline(this.renderDeadline);
 
         if (this.updateShortcutCount > maxShortcuts) {
             this.ctx.logger.warn(
@@ -1336,7 +1350,8 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
             this.ctx.chartState.getValue('options', 'mode'),
             this.ctx.chartState.getValue('options', 'suppressFieldDotNotation'),
             this.ctx.eventsHub,
-            this.ctx.logger
+            this.ctx.logger,
+            this.renderDeadline
         );
 
         const promises: Promise<void>[] = [];
@@ -1555,6 +1570,7 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
             this.ctx.scene.waitingForUpdate() ||
             this.data.hasPendingTransactions()
         ) {
+            if (this.renderDeadlineError != null) throw this.renderDeadlineError;
             if (this.destroyed) break;
 
             if (this._pendingFactoryUpdatesCount > 0) {
@@ -1587,6 +1603,8 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
                 await pause(50);
             }
         }
+
+        if (this.renderDeadlineError != null) throw this.renderDeadlineError;
     }
 
     applyOptions(newChartOptions: ChartOptions) {

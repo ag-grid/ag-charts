@@ -14,6 +14,7 @@ import {
     TimeScale,
     UnitTimeScale,
     calculateNiceSecondaryAxis,
+    checkRenderDeadline,
     countAxisLabelOverlaps,
     countFractionDigits,
     estimateTickCount,
@@ -360,6 +361,7 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
             if (countLabelOverlaps(ticks, rotationIndex, 1) === 0) return 1;
             const labelCount = ticks.filter(isStridedLabel).length;
             for (let stride = 2; stride < labelCount; stride++) {
+                checkRenderDeadline(options.scale.renderDeadline);
                 if (countLabelOverlaps(showEveryNthLabel(ticks, stride), rotationIndex, 1) === 0) return stride;
             }
             return Math.max(1, labelCount);
@@ -394,6 +396,7 @@ export function generateTicks<TScale extends Scale<TDatum, number, TickInterval<
     } = thinTickLabels(
         () => {
             while (index <= maxIterations) {
+                checkRenderDeadline(options.scale.renderDeadline);
                 const next = buildTickData(options, tickGenerationType, tickData, index, domainLimit);
                 index = next.index;
                 if (next.tickData == null) continue;
@@ -591,7 +594,14 @@ function calculateNiceDomain<TScale extends Scale<TDatum, number, TickInterval<T
         domain.length > 0 &&
         ContinuousScale.is(scale)
     ) {
-        secondaryAxisTicks = calculateNiceSecondaryAxis(scale, domain, primaryTickCount, reverse, visibleRange);
+        secondaryAxisTicks = calculateNiceSecondaryAxis(
+            scale,
+            domain,
+            primaryTickCount,
+            reverse,
+            visibleRange,
+            scale.renderDeadline
+        );
     }
 
     const niceDomain = niceMode.includes(NiceMode.TickAndDomain)

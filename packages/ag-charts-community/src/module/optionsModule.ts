@@ -180,6 +180,8 @@ export interface ChartSpecialOverrides {
     window: Window;
     styleContainer?: HTMLElement;
     skipCss?: boolean;
+    /** The `performance.now()` instant past which this chart's updates abort. */
+    renderDeadline?: number;
 }
 
 export interface ChartInternalOptionMetadata {

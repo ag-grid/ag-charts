@@ -63,7 +63,8 @@ export class DataController {
         private readonly mode: ChartMode,
         readonly suppressFieldDotNotation: boolean,
         private readonly eventsHub: EventsHub | undefined,
-        private readonly logger: Logger
+        private readonly logger: Logger,
+        private readonly renderDeadline?: number
     ) {}
 
     public async request<
@@ -142,7 +143,8 @@ export class DataController {
                         this.logger,
                         this.mode,
                         this.suppressFieldDotNotation,
-                        this.eventsHub
+                        this.eventsHub,
+                        this.renderDeadline
                     );
                     const sources = new Map(valid.map((v) => [v.id, v.dataSet]));
                     const processedData = dataModel.processData(sources);

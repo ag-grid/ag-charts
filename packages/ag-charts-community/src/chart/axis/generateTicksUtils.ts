@@ -19,6 +19,7 @@ import {
     type WrapOptions,
     buildDateFormatter,
     cachedTextMeasurer,
+    checkRenderDeadline,
     compareDates,
     countLines,
     createIdsGenerator,
@@ -320,6 +321,7 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
         let wrappedAny = false;
         let tickWrapped = false;
         const formatTick = (i: number, oneLine: boolean): TickDatum | undefined => {
+            checkRenderDeadline(scale.renderDeadline);
             const tick = rawTicks[i];
             const translation = scale.convert(tick, convertOptions) + halfBandwidth;
 
@@ -666,6 +668,7 @@ export function fitTickAtRotation<S extends Scale<D, number, TickInterval<S>>, D
     along: number,
     { fit, maxWidth = Infinity, wrapping }: { fit?: LabelFit; maxWidth?: number; wrapping?: TextWrap } = {}
 ): TickDatum {
+    checkRenderDeadline(options.scale.renderDeadline);
     const label = tick.labelStyle ?? options.label;
     const source = tick.fitSource ?? tick.tickLabel!;
     const capped = maxWidth < (label.maxWidth ?? Infinity) ? { ...label, maxWidth } : label;

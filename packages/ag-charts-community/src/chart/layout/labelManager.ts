@@ -250,10 +250,10 @@ export class LabelManager {
         const labels = seriesLabels(source, labelData);
         const bounds = { x: 0, y: 0, width: seriesRect.width, height: seriesRect.height };
         const obstacles = () => source.getLabelObstacles?.(seriesRect) ?? [];
-        const { pixelRatio } = this.ctx.scene;
+        const { scene, renderDeadline } = this.ctx;
+        const data = new Map([[source.id, labels]]);
         return (
-            placeLabels(new Map([[source.id, labels]]), bounds, 5, obstacles, undefined, pixelRatio).get(source.id) ??
-            []
+            placeLabels(data, bounds, 5, obstacles, undefined, scene.pixelRatio, renderDeadline).get(source.id) ?? []
         );
     }
 
@@ -306,7 +306,15 @@ export class LabelManager {
             return obstacles;
         }
 
-        const placed = placeLabels(this.labelData, bounds, 5, gatherObstacles, paintOrder, pixelRatio);
+        const placed = placeLabels(
+            this.labelData,
+            bounds,
+            5,
+            gatherObstacles,
+            paintOrder,
+            pixelRatio,
+            this.ctx.renderDeadline
+        );
         for (const immovableId of immovable.keys()) {
             const labels = placed.get(immovableId);
             placed.delete(immovableId);
@@ -345,7 +353,10 @@ export class LabelManager {
                 if (other === source || other.getLabelMarkers == null) continue;
                 data.set(other.id, { datums: [], markers: () => other.getLabelMarkers?.() });
             }
-            const resolved = placeLabels(data, bounds, 5, obstacles, paintOrder, pixelRatio).get(source.id);
+            const { renderDeadline } = this.ctx;
+            const resolved = placeLabels(data, bounds, 5, obstacles, paintOrder, pixelRatio, renderDeadline).get(
+                source.id
+            );
             if (resolved != null) placed.set(source.id, resolved);
         }
     }

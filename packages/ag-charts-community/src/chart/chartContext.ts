@@ -62,6 +62,7 @@ interface ChartContextVars {
     logger: Logger;
     moduleRegistry: ModuleScope;
     updateMutex: Mutex;
+    renderDeadline?: number;
     cssColorExpressions?: readonly string[];
 }
 
@@ -106,6 +107,7 @@ export function createChartContext(chart: ChartHost, vars: ChartContextVars): Dy
     // Owned by the options processing that created it and shared with the chart that replaces this
     // one on a type switch, so it must outlive this context's destroy cascade.
     ctx.ref('logger', vars.logger)
+        .ref('renderDeadline', vars.renderDeadline)
         .constant('moduleRegistry', vars.moduleRegistry)
         .constant('eventsHub', eventsHub)
         .constant('agDocument', vars.agDocument)

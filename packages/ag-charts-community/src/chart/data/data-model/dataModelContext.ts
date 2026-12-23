@@ -61,6 +61,9 @@ export interface DataModelContext<D extends object, K extends keyof D & string> 
     /** Chart-scoped logger for data-pipeline warnings/errors */
     readonly logger: Logger;
 
+    /** The owning chart's render deadline */
+    readonly renderDeadline?: number;
+
     /** Chart operating mode (standalone/integrated) */
     mode: ChartMode;
 

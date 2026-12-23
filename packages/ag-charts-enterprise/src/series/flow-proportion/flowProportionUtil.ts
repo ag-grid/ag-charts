@@ -1,5 +1,5 @@
 import type { _ModuleSupport } from 'ag-charts-community';
-import type { Logger } from 'ag-charts-core';
+import { type Logger, checkRenderDeadline } from 'ag-charts-core';
 
 export type FlowPart = 'node' | 'link';
 
@@ -39,7 +39,8 @@ export function computeNodeGraph<N extends Node, L extends Link<N>>(
     nodes: Iterable<N>,
     links: L[],
     includeCircularReferences: boolean,
-    logger: Logger
+    logger: Logger,
+    deadline?: number
 ) {
     if (!includeCircularReferences) {
         links = removeCircularLinks(links, logger);
@@ -60,8 +61,8 @@ export function computeNodeGraph<N extends Node, L extends Link<N>>(
     for (const [id, node] of nodeGraph.entries()) {
         maxPathLength = Math.max(
             maxPathLength,
-            computePathLength(nodeGraph, links, node, id, -1, []) +
-                computePathLength(nodeGraph, links, node, id, 1, []) +
+            computePathLength(nodeGraph, links, node, id, -1, [], deadline) +
+                computePathLength(nodeGraph, links, node, id, 1, [], deadline) +
                 1
         );
     }
@@ -209,7 +210,8 @@ function computePathLength<N extends Node, L extends Link<N>>(
     node: NodeGraphEntry<N, L>,
     id: string,
     direction: -1 | 1,
-    stack: string[]
+    stack: string[],
+    deadline: number | undefined
 ) {
     if (stack.includes(id)) {
         return Infinity;
@@ -217,6 +219,7 @@ function computePathLength<N extends Node, L extends Link<N>>(
 
     let maxPathLength = direction === -1 ? node.maxPathLengthBefore : node.maxPathLengthAfter;
     if (maxPathLength === -1) {
+        checkRenderDeadline(deadline);
         maxPathLength = 0;
         const connectedLinks = direction === -1 ? node.linksBefore : node.linksAfter;
         for (const link of links) {
@@ -231,7 +234,7 @@ function computePathLength<N extends Node, L extends Link<N>>(
             stack?.push(id);
             maxPathLength = Math.max(
                 maxPathLength,
-                computePathLength(nodeGraph, links, nextNode, nextNodeId, direction, stack) + 1
+                computePathLength(nodeGraph, links, nextNode, nextNodeId, direction, stack, deadline) + 1
             );
             stack?.pop();
         }

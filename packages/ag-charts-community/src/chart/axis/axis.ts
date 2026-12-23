@@ -530,6 +530,7 @@ export abstract class Axis<
         this.id = id;
         this.options = options;
         scale.logger = moduleCtx.logger;
+        scale.renderDeadline = moduleCtx.renderDeadline;
         // The property must stay absent when unsupplied so `'context' in axis` lets chart-level context fall through.
         const userContext = (options as { context?: unknown }).context;
         if (userContext !== undefined) {

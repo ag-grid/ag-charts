@@ -256,6 +256,7 @@ export class RadialGaugeSeries
             usesPlacedLabels: true,
         });
 
+        this.scale.renderDeadline = moduleCtx.renderDeadline;
         this.animationState = createGaugeAnimationState(this, () => this.animateReadyResize());
 
         this.scaleGroup.pointerEvents = PointerEvents.None;

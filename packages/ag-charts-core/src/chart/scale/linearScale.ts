@@ -71,7 +71,7 @@ export class LinearScale extends ContinuousScale<AgNumericValue> {
             // A custom interval step is a Number concept; bigint full precision applies only to the auto-step path.
             const step = Math.abs(Number(interval));
             if (!isDenseInterval((d1 - d0) / step, this.getPixelRange(), this.logger)) {
-                return range(d0, d1, step, visibleRange);
+                return range(d0, d1, step, visibleRange, this.renderDeadline);
             }
             intervalIgnored = true;
         }
@@ -83,7 +83,8 @@ export class LinearScale extends ContinuousScale<AgNumericValue> {
             tickCount,
             minTickCount,
             maxTickCount,
-            visibleRange
+            visibleRange,
+            this.renderDeadline
         );
         if (intervalIgnored) result.intervalIgnored = true;
         return result;

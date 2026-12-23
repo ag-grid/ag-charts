@@ -7,6 +7,7 @@ import {
     type ModuleScope,
     ModuleType,
     Pool,
+    RENDER_DEADLINE,
     deepClone,
     deepFreeze,
     enterpriseRegistry,
@@ -198,7 +199,13 @@ export abstract class AgCharts {
             userOptions,
             'AgCharts.create()'
         );
-        userOptions = validOptions;
+        // Taken off here because `deepClone()` below copies string keys only.
+        const { [RENDER_DEADLINE]: renderDeadline, ...plainOptions } = validOptions as O & {
+            [RENDER_DEADLINE]?: number;
+        };
+        userOptions = plainOptions as unknown as O;
+        // A pooled chart outlives its deadline.
+        if (renderDeadline != null) optionsMetadata = { ...optionsMetadata, pool: false };
         const apiStartTime = Debug.check('scene:stats', 'scene:stats:verbose') ? performance.now() : undefined;
         return debug.group('AgCharts.create()', () => {
             // deepClone should clone EVERYTHING here, so we can detect mutations in development mode.
@@ -207,6 +214,7 @@ export abstract class AgCharts {
                 userOptions,
                 optionsMetadata,
                 optionsArgumentIssue: argumentIssue,
+                renderDeadline,
                 apiStartTime,
             });
             return chart as unknown as AgChartInstance<O>;
@@ -325,6 +333,8 @@ class AgChartsInternal {
         optionsMetadata?: ChartInternalOptionMetadata;
         /** Reported as an `error` validation issue once the chart exists - see `optionsArgumentIssue()`. */
         optionsArgumentIssue?: string;
+        /** Only a create supplies one, so an update or an image-export clone never inherits it. */
+        renderDeadline?: number;
         data?: DataServiceRestoredData;
         stripSymbols?: boolean;
         apiStartTime?: number;
@@ -339,6 +349,7 @@ class AgChartsInternal {
             deltaOptions,
             data,
             stripSymbols = false,
+            renderDeadline,
             apiStartTime,
         } = opts;
         let { optionsArgumentIssue: argumentIssue } = opts;
@@ -405,7 +416,14 @@ class AgChartsInternal {
         } = (mutableOptions ?? {}) as Record<string | symbol, any>;
         argumentIssue ??= taggedIssue;
         const baseOptions = chart?.getChartOptions();
-        const newSpecialOverrides = { ...specialOverrides, document, window: userWindow, styleContainer, skipCss };
+        const newSpecialOverrides = {
+            ...specialOverrides,
+            document,
+            window: userWindow,
+            styleContainer,
+            skipCss,
+            renderDeadline,
+        };
         const withinStudio = isStudioChart(proxy, options);
         let licenceScope: LicenceScope | undefined;
         if (licenseManager == null && !withinStudio) {

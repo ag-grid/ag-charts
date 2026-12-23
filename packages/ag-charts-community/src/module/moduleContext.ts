@@ -66,6 +66,7 @@ export interface ChartRegistry {
     readonly callbackCache: CallbackCache;
     readonly logger: Logger;
     readonly moduleRegistry: ModuleScope;
+    readonly renderDeadline?: number;
 
     readonly chartService: ChartService;
     readonly chartTypeOriginator: ChartTypeOriginator;
