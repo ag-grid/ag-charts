@@ -342,6 +342,35 @@ describe('OptionsGraph', () => {
                 fontSize: 3,
             });
         });
+
+        it('reads an option again once the theme has grafted the item value onto it', () => {
+            const graph = new OptionsGraph(
+                {
+                    line: {
+                        series: {
+                            // Reads the label colour before the label has merged in the item's own.
+                            size: { $if: [{ $path: './label/color' }, 2, 0] },
+                            label: {
+                                $merge: [
+                                    { $path: '/series/0/itemLabel' },
+                                    { border: { $path: './color' }, color: 'grey' },
+                                ],
+                            },
+                        },
+                    },
+                },
+                prepareOptions({})
+            );
+            graph.resolve(testLogger);
+            const partial: PlainObject | undefined = graph.resolvePartial(
+                testLogger,
+                ['series', '0'],
+                { itemLabel: { color: 'blue' } },
+                { pick: false }
+            );
+
+            expect(partial?.label).toEqual({ border: 'blue', color: 'blue' });
+        });
     });
 
     it('should resolve options', () => {
