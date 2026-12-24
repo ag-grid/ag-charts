@@ -2,7 +2,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { AgGaugeOptions, AgLinearGaugeOptions } from 'ag-charts-community';
 import { AgCharts } from 'ag-charts-community';
-import { type ChartOrProxy, getSeriesAt, setupMockCanvas, setupMockConsole } from 'ag-charts-community-test';
+import {
+    type ChartOrProxy,
+    getSeriesAt,
+    setupMockCanvas,
+    setupMockConsole,
+    setupSkippableClock,
+} from 'ag-charts-community-test';
 import { RENDER_DEADLINE } from 'ag-charts-core';
 
 import { destroyChart } from '../../test/enterpriseSeriesAccessors';
@@ -11,6 +17,7 @@ import { prepareEnterpriseTestOptions } from '../../test/utils';
 describe('gauge render deadline', () => {
     setupMockConsole();
     setupMockCanvas();
+    const skipTime = setupSkippableClock();
 
     let chart: ChartOrProxy<any>;
 
@@ -28,12 +35,11 @@ describe('gauge render deadline', () => {
         await proxy.waitForUpdate();
         const series = getSeriesAt(proxy);
         const formatter = vi.fn(({ value }: { value: unknown }) => {
-            const end = performance.now() + 5;
-            while (performance.now() < end);
+            skipTime(25);
             return String(value);
         });
         const scale = { min: 0, max: 100, interval: { step: 0.5 }, label: { formatter } };
-        const deadline = { [RENDER_DEADLINE]: performance.now() + 200 };
+        const deadline = { [RENDER_DEADLINE]: performance.now() + 2000 };
 
         await expect(proxy.update({ ...options, scale, ...deadline })).rejects.toThrow('Render deadline exceeded');
 

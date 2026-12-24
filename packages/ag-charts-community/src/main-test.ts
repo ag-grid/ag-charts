@@ -31,6 +31,7 @@ export * from './chart/test/legendItemName';
 export { themeOptionsDefFor, themes } from './chart/mapping/themes';
 export { isPresetOverridesType } from './chart/themes/chartTheme';
 export * from './chart/test/shadowFixtures';
+export * from './chart/test/skippableClock';
 export * from './chart/test/glowCases';
 export * from './chart/test/glowRender';
 export * from './chart/test/glowRenderSuite';
