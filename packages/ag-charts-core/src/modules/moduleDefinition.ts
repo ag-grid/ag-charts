@@ -174,8 +174,7 @@ export interface PresetModuleDefinition<TOptions> extends ModuleDefinition<
     /** The preset's option defs embed its series defs, so the series it creates need not repeat their advisories. */
     readonly reportsSeriesAdvisories?: boolean;
 
-    // Remove these keys from the series theme template and the built-in theme's own overrides, but not the user's, to
-    // treat them as `undefined` with priority over the series theme.
+    // Series keys to drop from the defaults and the built-in theme's values, but not from the user's theme overrides.
     removeThemeSeriesKeys?: string[];
 
     create(this: void, options: unknown, ...args: any[]): any;

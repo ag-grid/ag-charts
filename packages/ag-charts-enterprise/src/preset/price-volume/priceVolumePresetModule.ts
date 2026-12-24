@@ -151,10 +151,10 @@ export const PriceVolumePresetModule: PresetModuleDefinition<AgPriceVolumePreset
             navigator: {
                 height: 40,
                 minHandle: {
-                    height: 46,
+                    height: { $ref: 'financialNavigatorHandleHeight' },
                 },
                 maxHandle: {
-                    height: 46,
+                    height: { $ref: 'financialNavigatorHandleHeight' },
                 },
                 miniChart: {
                     series: {

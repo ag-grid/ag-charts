@@ -10,10 +10,46 @@ describe('number format', () => {
         expect(createNumberFormatter('.4f')!(123)).toBe('123.0000');
         expect(createNumberFormatter('f')!(0.1234567890123456)).toBe('0.123457');
     });
-    test('bigint values format at full precision without throwing (AG-16608)', () => {
-        expect(createNumberFormatter('.2f')!(9007199254740993n)).toBe('9,007,199,254,740,993');
+    test('bigint values keep every digit in formats that show them all', () => {
+        expect(createNumberFormatter('.2f')!(9007199254740993n)).toBe('9007199254740993.00');
         expect(createNumberFormatter(',.0f')!(9007199254740993n)).toBe('9,007,199,254,740,993');
-        expect(createNumberFormatter('f')!(-9007199254740993n)).toBe('-9,007,199,254,740,993');
+        expect(createNumberFormatter('f')!(-9007199254740993n)).toBe('\u22129007199254740993.000000');
+        expect(createNumberFormatter('d')!(9007199254740993n)).toBe('9007199254740993');
+        expect(createNumberFormatter('x')!(9007199254740993n)).toBe('20000000000001');
+        expect(createNumberFormatter('.1%')!(9007199254740993n)).toBe('900719925474099300.0%');
+        expect(createNumberFormatter('$#{,}')!(9007199254740993n, 0)).toBe('$9,007,199,254,740,993');
+    });
+    test.each(['~s', '.3r', '.2e', '.3', '.2p', 'n', '(,d', '$012d', '+.1f', '#b', '#o', '#x', '#X', '%', '.1%'])(
+        'bigint values format as the equal number with %s',
+        (format) => {
+            const f = createNumberFormatter(format)!;
+            for (const n of [0, 48879, -10000000]) {
+                expect(f(BigInt(n))).toBe(f(n));
+            }
+        }
+    );
+    test.each([
+        ['.3r', 999499999999999999n, '999000000000000000'],
+        ['.3r', 999500000000000000n, '1000000000000000000'],
+        ['.17r', 9007199254740993n, '9007199254740993.0'],
+        ['.17g', 9007199254740993n, '9007199254740993.0'],
+        ['.17G', 9007199254740993n, '9007199254740993.0'],
+        ['.17n', 9007199254740993n, '9007199254740993.0'],
+        ['.17', 9007199254740993n, '9007199254740993'],
+        ['.3g', 999499999999999999n, '9.99e+17'],
+        ['.3G', 999499999999999999n, '9.99E+17'],
+        ['.2e', 999499999999999999n, '9.99e+17'],
+        ['.2e', -999500000000000000n, '\u22121.00e+18'],
+        ['.0e', 999500000000000000n, '1e+18'],
+        ['.2E', 999499999999999999n, '9.99E+17'],
+        ['.3p', 9994999999999999n, '999000000000000000%'],
+        ['.3s', 999499999999999999n, '999P'],
+        ['.18s', 999999999999999999n, '999.999999999999999P'],
+        ['.4s', -12345000000000000000n, '\u221212.35E'],
+        ['.2s', 10n ** 400n, `1${'0'.repeat(376)}Y`],
+        ['.2e', 10n ** 400n, '1.00e+400'],
+    ])('bigint values beyond the safe range round from their digits with %s of %s', (format, value, expected) => {
+        expect(createNumberFormatter(format)!(value)).toBe(expected);
     });
     test('rounded percentage', () => {
         const f = createNumberFormatter('.0%')!;
@@ -76,6 +112,11 @@ describe('number format', () => {
     });
     test('remove trailing zeros', () => {
         expect(createNumberFormatter('.3~f')!(-0.87)).toBe('−0.87');
+    });
+    test.each([10 ** 20, 10n ** 20n])('trimming keeps the zeros of an exponent for %s', (value) => {
+        expect(createNumberFormatter('.3')!(value)).toBe('1.00e+20');
+        expect(createNumberFormatter('.2~e')!(value)).toBe('1.00e+20');
+        expect(createNumberFormatter('.2~E')!(value)).toBe('1.00E+20');
     });
     test('number of significant digits', () => {
         const f = createNumberFormatter(',.3r')!;

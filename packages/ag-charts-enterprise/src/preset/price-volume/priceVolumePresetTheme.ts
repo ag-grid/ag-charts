@@ -11,11 +11,9 @@ import type {
 } from 'ag-charts-types';
 
 import {
-    DEFAULT_FIBONACCI_STROKES,
     MAGNET_THEME,
     MEASURER_STATISTICS_THEME,
     NOTE_MARKER_THEME,
-    QUICK_MEASURER_DIVIDER_THEME,
 } from '../../features/annotations/annotationsTheme';
 
 const stroke: WithThemeParams<StrokeOptions> = {
@@ -42,9 +40,11 @@ const font: WithThemeParams<TextOptions> = {
     fontFamily: { $ref: 'fontFamily' },
 };
 
-const background = { fill: { $ref: 'annotationColor' }, fillOpacity: 0.2 } as const;
+const background = {
+    fill: { $ref: 'annotationColor' },
+    fillOpacity: { $ref: 'financialAnnotationShadingOpacity' },
+} as const;
 
-// The shading of the axes matches the annotations' backgrounds, which are denser than the default.
 const axes = {
     axisLabel: { color: { $ref: 'chartBackgroundColor' } },
     axisShading: { fillOpacity: background.fillOpacity },
@@ -53,7 +53,6 @@ const axes = {
 const fibonacci: WithThemeParams<AgFibonacciAnnotationStyles> = {
     ...stroke,
     ...axes,
-    strokes: { $shallowSimple: DEFAULT_FIBONACCI_STROKES },
     rangeStroke: { $ref: 'annotationColor' },
     handle: { ...handle },
     text: { ...lineText, position: 'center' },
@@ -123,8 +122,7 @@ export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = 
         ...font,
         color: { $ref: 'textColor' },
         handle: { ...handle },
-        fill: { $ref: 'annotationColor' },
-        fillOpacity: 0.2,
+        ...background,
     },
     comment: {
         ...font,
@@ -180,39 +178,7 @@ export const annotationsTheme: WithThemeParams<AgAnnotationsThemeableOptions> = 
     'date-price-range': {
         ...measurer,
     },
-    'quick-date-price-range': {
-        ...axes,
-        up: {
-            ...stroke,
-            fill: { $ref: 'annotationColor' },
-            fillOpacity: 0.2,
-            handle: { ...handle },
-            statistics: {
-                ...MEASURER_STATISTICS_THEME,
-                color: { $ref: 'chartBackgroundColor' },
-                fill: { $ref: 'annotationColor' },
-                strokeWidth: 0,
-                divider: { ...QUICK_MEASURER_DIVIDER_THEME },
-            },
-        },
-        down: {
-            ...stroke,
-            stroke: '#e35c5c',
-            fill: '#e35c5c',
-            fillOpacity: 0.2,
-            handle: {
-                ...handle,
-                stroke: '#e35c5c',
-            },
-            statistics: {
-                ...MEASURER_STATISTICS_THEME,
-                color: { $ref: 'chartBackgroundColor' },
-                fill: '#e35c5c',
-                strokeWidth: 0,
-                divider: { ...QUICK_MEASURER_DIVIDER_THEME },
-            },
-        },
-    },
+    'quick-date-price-range': { ...axes, up: { ...stroke } },
     axesButtons: {
         enabled: true,
     },

@@ -312,6 +312,8 @@ export interface SceneWalkOptions {
     pathOutline?: boolean;
     /** With `pathOutline`, called for every path drawn with both its cached bounding box and its drawn outline. */
     onPathOutline?: (key: string, cached: PathExtent, outline: PathExtent) => void;
+    /** Called with each node's drawn outline in SVG form, whose NaN coordinates the sampled geometry leaves out. */
+    onSvgPath?: (key: string, svgPath: string) => void;
 }
 
 export interface PathExtent {
@@ -323,7 +325,7 @@ export interface PathExtent {
 
 export function createSceneWalk<N extends object>(
     accessor: SceneNodeAccessor<N>,
-    { drawnOnly = false, pathOutline = false, onPathOutline }: SceneWalkOptions = {}
+    { drawnOnly = false, pathOutline = false, onPathOutline, onSvgPath }: SceneWalkOptions = {}
 ) {
     const nodeKeys = new WeakMap<N, string>();
     const keyCounts = new Map<string, number>();
@@ -385,7 +387,9 @@ export function createSceneWalk<N extends object>(
                         svgPath,
                     });
                     if (rect != null) {
-                        sample.set(assignCellKey(node, index, `${rootPath}/rect[${datumId ?? ''}]`), rect.props);
+                        const key = assignCellKey(node, index, `${rootPath}/rect[${datumId ?? ''}]`);
+                        if (svgPath != null) onSvgPath?.(key, svgPath);
+                        sample.set(key, rect.props);
                     }
                 }
             } else if (geometry != null) {
@@ -405,6 +409,7 @@ export function createSceneWalk<N extends object>(
                     );
                     Object.assign(geometry.props, outline);
                 }
+                if ('svgPath' in state && state.svgPath != null) onSvgPath?.(key, state.svgPath);
                 sample.set(key, geometry.props);
             } else if (state.type === 'group') {
                 const props: SceneNodeGeometry = { opacity: state.props.opacity };

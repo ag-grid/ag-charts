@@ -1,4 +1,5 @@
-// F-<n> ids are findings listed in AG-19872 (https://ag-grid.atlassian.net/browse/AG-19872), awaiting Product review.
+// The Product review that ruled the behaviour marked "by design" here is recorded in AG-19872
+// (https://ag-grid.atlassian.net/browse/AG-19872).
 import { expect } from 'vitest';
 
 import {
@@ -76,8 +77,9 @@ function chartTooltip(chart: ChartOrProxy<any>) {
 /**
  * Where to point at the datum keyboard focus is on: the shared focused-datum point where both the datum's drawn shape
  * and the focus box cover it, else a point in the focus box that the shape covers (a map-line road misses the box
- * centre, and the inset focus outline of a thin sunburst wedge starts well outside its apex). Points that a shape drawn
- * over the datum also covers are avoided where possible: a treemap group's tiles sit on top of the group's own rect.
+ * centre, and the inset focus outline of a thin sunburst wedge starts well outside its apex, AG-19924). Points that a
+ * shape drawn over the datum also covers are avoided where possible: a treemap group's tiles sit on top of the group's
+ * own rect.
  */
 function focusedDatumPoint(chart: ChartOrProxy<any>): CanvasPoint {
     const [canvasX, canvasY] = getFocusedDatumCanvasPoint(chart);
@@ -580,10 +582,10 @@ function keyboardActive(chart: AgChartInstance<any>): ItemRef | undefined {
     return item?.type === 'series-node' ? { seriesId: item.seriesId, datumIndex: item.itemId } : undefined;
 }
 
-/** Legend items whose swatches are known not to match what their datum draws, by series type and finding id. */
-const SWATCH_MISMATCH_FINDINGS: Partial<Record<string, { finding: string; labels: string[] }>> = {
-    // F-14: cone-funnel draws its stages as one band fewer, so the last stage's swatch colour is drawn nowhere.
-    'cone-funnel': { finding: 'F-14', labels: ['Paid'] },
+/** Legend items whose swatch colours the chart does not draw, by series type; every other swatch must be drawn. */
+const SWATCHES_NOT_DRAWN: Partial<Record<string, string[]>> = {
+    // By design: a cone funnel draws a band between each two stages, so the last stage has a swatch and no band.
+    'cone-funnel': ['Paid'],
 };
 
 // Keyboard focus enters on the first datum, and ArrowRight takes it to the datum of this data row.
@@ -626,13 +628,10 @@ const C7_LEGEND_TOGGLE: FreshConformanceCase = {
             const missing = [...swatch].filter((paint) => !paints.has(paint));
             if (missing.length > 0) undrawn.push({ label: item.label, paints: missing });
         }
-        // A finding is exempt only for its own items and only while it reproduces, so fixing it fails here until its
-        // entry is removed.
-        const known = SWATCH_MISMATCH_FINDINGS[fixture.seriesType];
         expect(
             undrawn.map(({ label }) => label),
-            `swatch colours their item does not draw: ${JSON.stringify(undrawn)}, known: ${JSON.stringify(known ?? null)}`
-        ).toEqual(known?.labels ?? []);
+            `swatch colours their item does not draw: ${JSON.stringify(undrawn)}`
+        ).toEqual(SWATCHES_NOT_DRAWN[fixture.seriesType] ?? []);
         const toggles = fixture.capabilities.legend !== 'static';
         expect(getLegendItemCursors(chart)).toEqual(items.map(() => (toggles ? 'pointer' : 'default')));
         if (!toggles) return;

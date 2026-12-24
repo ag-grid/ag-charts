@@ -1,10 +1,13 @@
+/**
+ * Conformance case C12, the size sweep. The Product review that made text overflow below 120px a known issue is recorded
+ * in AG-19872 (https://ag-grid.atlassian.net/browse/AG-19872).
+ */
 import { expect } from 'vitest';
 
 import { expectWarningsCalls } from '../../../util/test/mockConsole';
 import { type SceneTextBox, countSceneTexts, walkSceneText } from '../sceneTextBoxes';
 import { type ChartOrProxy, type SceneGeometrySample, expectSceneSamplesMatch } from '../utils';
 import { type SharedConformanceCase, sceneSampler } from './conformanceCase';
-import { KNOWN_TEXT_OVERFLOWS, type KnownTextOverflow, textOverflowReason } from './conformanceTextOverflows';
 
 const SWEEP_SIZES = [
     { width: 300, height: 200 },
@@ -46,9 +49,22 @@ const DRAWS_NO_TEXT = new Set(['map-line', 'map-line-background', 'map-marker', 
 /** Text measurement rounds to whole device pixels at most, so allow half a pixel either way. */
 const TEXT_EDGE_TOLERANCE = 0.5;
 
-/** The chart edges a text crosses, in the order left, top, right, bottom, or `not finite`; empty when it is inside. */
-function edgesCrossed({ bbox }: SceneTextBox, { width, height }: SweepSize) {
+/**
+ * Known issue: a chart narrower or shorter than this may draw text past its edges. Only the edges are excused: every
+ * other check, a text's box being finite included, holds at any size.
+ */
+const TEXT_INSIDE_MIN_SIZE = 120;
+
+const mayOverflow = ({ width, height }: SweepSize) => Math.min(width, height) < TEXT_INSIDE_MIN_SIZE;
+
+/**
+ * The chart edges a text crosses, in the order left, top, right, bottom, or `not finite`; empty when it is inside, or
+ * the chart is small enough that its text may overflow.
+ */
+function disallowedEdges({ bbox }: SceneTextBox, size: SweepSize) {
     if (!bbox.isFinite()) return 'not finite';
+    if (mayOverflow(size)) return '';
+    const { width, height } = size;
     const edges = [
         bbox.x < -TEXT_EDGE_TOLERANCE && 'left',
         bbox.y < -TEXT_EDGE_TOLERANCE && 'top',
@@ -77,42 +93,22 @@ function expectDrawsText(seriesType: string, chart: ChartOrProxy<any>, step: str
     expect(drawnTextBoxes(chart).length > 0, `draws text at ${step}`).toBe(!DRAWS_NO_TEXT.has(seriesType));
 }
 
-function expectOnlyKnownTextOutside(seriesType: string, chart: ChartOrProxy<any>, size: SweepSize) {
-    const known = KNOWN_TEXT_OVERFLOWS[seriesType]?.[sizeName(size)] ?? [];
-    const matched = new Set<KnownTextOverflow>();
-    const unexpected: string[] = [];
-
-    for (const box of drawnTextBoxes(chart)) {
-        const past = edgesCrossed(box, size);
-        if (past === '') continue;
-        const match = known.find(
-            (entry) => entry.owner === box.owner && entry.past === past && entry.axis === box.axis
-        );
-        if (match == null) {
-            unexpected.push(describeBox(box, past));
-        } else {
-            matched.add(match);
-        }
-    }
-
-    const fixed = known
-        .filter((entry) => !matched.has(entry))
-        .map(
-            ({ owner, axis, past, defect }) => `${ownerName(owner, axis)} past ${past} (${textOverflowReason(defect)})`
-        );
-
-    expect(unexpected, `text outside the ${sizeName(size)} chart`).toEqual([]);
-    expect(fixed, `known overflows no longer outside the ${sizeName(size)} chart`).toEqual([]);
+function expectTextInside(chart: ChartOrProxy<any>, size: SweepSize) {
+    const outside = drawnTextBoxes(chart).flatMap((box) => {
+        const past = disallowedEdges(box, size);
+        return past === '' ? [] : [describeBox(box, past)];
+    });
+    expect(outside, `text outside the ${sizeName(size)} chart`).toEqual([]);
 }
 
 /**
  * Shrinks the chart through 300×200, 150×100 and 80×60, grows it back to 150×100 and 300×200, then restores its own
- * size. At every step nothing may throw or log beyond the expected warnings, and no canvas text may leave the chart
- * beyond the known overflows. 150×100 and 300×200 must lay out the same on the way up as on the way down, and the
+ * size. At every step nothing may throw or log beyond the expected warnings, and no canvas text may leave a
+ * chart of at least 120px each way. 150×100 and 300×200 must lay out the same on the way up as on the way down, and the
  * restored chart the same as before the sweep. Text in the DOM (overlays, toolbar, tooltips) is not checked.
  */
 export const C12_SIZE_SWEEP: SharedConformanceCase = {
-    name: 'C12 size sweep: no throw, text inside the chart, 150x100 and 300x200 lay out the same growing as shrinking',
+    name: 'C12 size sweep: no throw, text inside the chart from 120px, 150x100 and 300x200 lay out the same growing as shrinking',
     run: async ({ fixture, chart, driver, options }) => {
         const { seriesType } = fixture;
         const sample = sceneSampler(chart);
@@ -125,7 +121,7 @@ export const C12_SIZE_SWEEP: SharedConformanceCase = {
             await chart.updateDelta(size);
             await driver.settle();
             expectStepWarnings(seriesType, step);
-            expectOnlyKnownTextOutside(seriesType, chart, size);
+            expectTextInside(chart, size);
         };
 
         try {

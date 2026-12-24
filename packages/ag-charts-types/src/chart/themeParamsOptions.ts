@@ -1107,6 +1107,11 @@ export interface AgChartPrivateThemeParams {
     axisSelectedBandFillOpacity?: Ratio;
     captionLayoutStyle?: 'block' | 'overlay';
     captionAlignment?: TextAlign;
+    annotationShadingOpacity?: Ratio;
+    annotationFibonacciFillOpacity?: Ratio;
+    annotationQuickMeasurerFillOpacity?: Ratio;
+    financialAnnotationShadingOpacity?: Ratio;
+    financialNavigatorHandleHeight?: PixelSize;
 }
 
 export interface AgChartAllThemeParams extends AgChartThemeParams, AgChartPrivateThemeParams {}

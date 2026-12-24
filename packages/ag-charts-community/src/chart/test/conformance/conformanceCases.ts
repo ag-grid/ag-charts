@@ -1,9 +1,4 @@
-/**
- * The shared and fresh cases of the series conformance suite.
- *
- * F-<n> ids in this file are findings listed in AG-19872 (https://ag-grid.atlassian.net/browse/AG-19872), awaiting
- * Product review.
- */
+/** The shared and fresh cases of the series conformance suite. */
 import { expect } from 'vitest';
 
 import { ModuleRegistry, ModuleType } from 'ag-charts-core';
@@ -287,30 +282,32 @@ const CAPABILITIES_MATCH_UNRESTORED: FreshConformanceCase<UnrestoredPart> = {
     },
 };
 
-const F13 = 'F-13: the polar axis line and grid rings keep the bounding box of the size before a resize';
-const F19 = 'F-19: the column paths draw beyond their cached bounding box towards the centre';
-const F20 = 'F-20: the box and whisker paths have a cached bounding box 2px wider than their outline';
+const POLAR_STALE_BOUNDS =
+    'AG-19926: the polar axis line and grid rings keep the bounding box of the size before a resize';
+const COLUMN_BEYOND_BOUNDS = 'AG-19927: the column paths draw beyond their cached bounding box towards the centre';
+const BOX_BOUNDS_TOO_WIDE =
+    'AG-19928: the box and whisker paths have a cached bounding box 2px wider than their outline';
 
 const polarAxisAndRings = (...rings: string[]) =>
     Object.fromEntries(
         ['axis[unknown]/path[stroke]', ...rings.map((ring) => `axis[unknown]/grid/path[l:${ring}]`)].map((key) => [
             key,
-            F13,
+            POLAR_STALE_BOUNDS,
         ])
     );
 
 /** Path keys known to keep a bounding box that does not match their outline; fixing one fails its entry here. */
 const STALE_BOUNDS_AFTER_RESIZE: Record<string, Record<string, string>> = {
-    'box-plot': { 'series[0]/path[]': F20, 'series[0]/path[#2]': F20 },
+    'box-plot': { 'series[0]/path[]': BOX_BOUNDS_TOO_WIDE, 'series[0]/path[#2]': BOX_BOUNDS_TOO_WIDE },
     nightingale: polarAxisAndRings('2', '4', '6'),
     'radar-area': polarAxisAndRings('2', '4', '6'),
     'radar-line': polarAxisAndRings('2', '4', '6'),
     'radial-bar': polarAxisAndRings('Q1', 'Q2', 'Q3'),
     'radial-column': {
         ...polarAxisAndRings('0', '5'),
-        'series[0]/path[Q1]': F19,
-        'series[0]/path[Q2]': F19,
-        'series[0]/path[Q3]': F19,
+        'series[0]/path[Q1]': COLUMN_BEYOND_BOUNDS,
+        'series[0]/path[Q2]': COLUMN_BEYOND_BOUNDS,
+        'series[0]/path[Q3]': COLUMN_BEYOND_BOUNDS,
     },
 };
 
