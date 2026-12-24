@@ -4,6 +4,7 @@ export * from './chart/test/chartAccessors';
 export * from './chart/test/seriesAccessors';
 export * from './chart/test/utils';
 export * from './chart/test/axisTestCases';
+export { isPainted } from './chart/test/pixelRuns';
 export * from './chart/test/random';
 export * from './chart/test/fastProperties';
 export * from './chart/test/bigintExamples';

@@ -37,3 +37,8 @@ export function pixelRunsThrough(img: ImageData, direction: PixelDirection, cate
     }
     return out;
 }
+
+/** Whether the chart drew anything at a canvas pixel. */
+export function isPainted(img: ImageData, x: number, y: number) {
+    return !isBackgroundPixel(img.data, (y * img.width + x) * 4);
+}

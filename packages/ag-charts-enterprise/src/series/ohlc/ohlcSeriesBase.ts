@@ -26,6 +26,7 @@ import {
     type Scale,
     type Selection,
     type Text,
+    isContinuous,
     toNumber,
     withoutCasts,
 } from 'ag-charts-core';
@@ -559,10 +560,50 @@ export abstract class OhlcSeriesBase<
         return scratch;
     }
 
+    /**
+     * Prepares a bucket from its middle row or, when that row has missing values, from its highest or lowest row.
+     * Returns the row used, or -1 when none of them can be drawn.
+     */
+    private prepareBucketDatumState(
+        ctx: OhlcSeriesNodeDatumContext,
+        bucketIndex: number,
+        midDatumIndex: number,
+        indexData: Uint32Array
+    ): number {
+        if (this.prepareOhlcNodeDatumState(ctx, midDatumIndex)) return midDatumIndex;
+
+        const highIndex = indexData[bucketIndex * SPAN + HIGH];
+        if (this.prepareOhlcNodeDatumState(ctx, highIndex)) return highIndex;
+
+        const lowIndex = indexData[bucketIndex * SPAN + LOW];
+        return this.prepareOhlcNodeDatumState(ctx, lowIndex) ? lowIndex : -1;
+    }
+
+    /**
+     * Finds the row nearest to the bucket's edge with a value. Rows are in x order when they are sorted, or on
+     * a category axis. Otherwise `datumIndex`, a row known to have values, stands in for the edge.
+     */
+    private findEdgeIndex(
+        ctx: OhlcSeriesNodeDatumContext,
+        values: any[],
+        edgeIndex: number,
+        datumIndex: number
+    ): number {
+        if (isContinuous(values[edgeIndex])) return edgeIndex;
+        if (ctx.xScale.type !== 'category' && this.sortOrder('xValue') == null) return datumIndex;
+
+        const step = Math.sign(datumIndex - edgeIndex);
+        while (edgeIndex !== datumIndex && !isContinuous(values[edgeIndex])) {
+            edgeIndex += step;
+        }
+        return edgeIndex;
+    }
+
     private prepareOlhcAggregatedNodeDatum(
         ctx: OhlcSeriesNodeDatumContext,
         scratch: PreparedOhlcNodeDatumState,
         bucketIndex: number,
+        datumIndex: number,
         indexData: Uint32Array
     ): number {
         const aggIndex = bucketIndex * SPAN;
@@ -571,8 +612,8 @@ export abstract class OhlcSeriesBase<
         const highIndex = indexData[aggIndex + HIGH];
         const lowIndex = indexData[aggIndex + LOW];
 
-        scratch.openValue = ctx.openValues[openIndex];
-        scratch.closeValue = ctx.closeValues[closeIndex];
+        scratch.openValue = ctx.openValues[this.findEdgeIndex(ctx, ctx.openValues, openIndex, datumIndex)];
+        scratch.closeValue = ctx.closeValues[this.findEdgeIndex(ctx, ctx.closeValues, closeIndex, datumIndex)];
         scratch.highValue = ctx.highValues[highIndex];
         scratch.lowValue = ctx.lowValues[lowIndex];
         scratch.isRising = scratch.closeValue > scratch.openValue;
@@ -770,26 +811,19 @@ export abstract class OhlcSeriesBase<
                 const midDatumIndex = midpointIndices[i];
                 if (midDatumIndex === -1) continue;
 
-                const prepared = this.prepareOhlcNodeDatumState(ctx, midDatumIndex);
-                if (!prepared) continue;
+                const datumIndex = this.prepareBucketDatumState(ctx, i, midDatumIndex, indexData);
+                if (datumIndex === -1) continue;
 
+                const prepared = ctx.nodeDatumStateScratch;
                 const centerX = ctx.xPosition(midDatumIndex);
-                const width = this.prepareOlhcAggregatedNodeDatum(ctx, prepared, i, indexData);
+                const width = this.prepareOlhcAggregatedNodeDatum(ctx, prepared, i, datumIndex, indexData);
 
                 const canReuse = ctx.canIncrementallyUpdate && ctx.nodeIndex < ctx.nodeData.length;
 
                 if (canReuse) {
-                    this.updateNodeDatum(
-                        ctx,
-                        ctx.nodeData[ctx.nodeIndex],
-                        prepared,
-                        midDatumIndex,
-                        centerX,
-                        width,
-                        false
-                    );
+                    this.updateNodeDatum(ctx, ctx.nodeData[ctx.nodeIndex], prepared, datumIndex, centerX, width, false);
                 } else {
-                    const nodeDatum = this.createSkeletonNodeDatum(ctx, prepared, midDatumIndex, centerX, width, false);
+                    const nodeDatum = this.createSkeletonNodeDatum(ctx, prepared, datumIndex, centerX, width, false);
                     ctx.nodeData.push(nodeDatum);
                 }
                 ctx.nodeIndex++;
@@ -1062,12 +1096,14 @@ export abstract class OhlcSeriesBase<
             const midDatumIndex = filter.midpointIndices[bucketIndex];
             if (midDatumIndex === -1) return undefined;
 
-            const prepared = this.prepareOhlcNodeDatumState(ctx, midDatumIndex);
-            if (!prepared) return undefined;
+            const { indexData } = filter;
+            const nodeDatumIndex = this.prepareBucketDatumState(ctx, bucketIndex, midDatumIndex, indexData);
+            if (nodeDatumIndex === -1) return undefined;
 
+            const prepared = ctx.nodeDatumStateScratch;
             const centerX = ctx.xPosition(midDatumIndex);
-            const width = this.prepareOlhcAggregatedNodeDatum(ctx, prepared, bucketIndex, filter.indexData);
-            nodeDatum = this.createSkeletonNodeDatum(ctx, prepared, midDatumIndex, centerX, width, false);
+            const width = this.prepareOlhcAggregatedNodeDatum(ctx, prepared, bucketIndex, nodeDatumIndex, indexData);
+            nodeDatum = this.createSkeletonNodeDatum(ctx, prepared, nodeDatumIndex, centerX, width, false);
         }
 
         const { centerX, y, width, height } = nodeDatum;
