@@ -477,7 +477,7 @@ describe('DataExtractor', () => {
                     },
                 },
             ];
-            const dataModel = createDataModel(options, undefined, performance.now());
+            const dataModel = createDataModel(options, undefined, { deadline: performance.now() });
 
             expect(() => dataModel.processData(basicDataSet(data))).toThrow('Render deadline exceeded');
             expect(readRow).not.toHaveBeenCalled();

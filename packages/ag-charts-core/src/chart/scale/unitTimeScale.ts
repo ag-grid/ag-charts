@@ -367,7 +367,7 @@ export class UnitTimeScale extends DiscreteTimeScale {
         visibleRange: [number, number]
     ): number[] {
         if (typeof interval !== 'number') {
-            const rangeParams = { extend: true, visibleRange, deadline: this.renderDeadline };
+            const rangeParams = { extend: true, visibleRange, renderDeadline: this.renderDeadline };
             return intervalRange(interval, domain[0], domain[1], rangeParams).map((d) => d.valueOf());
         }
         // Numeric interval — bands themselves are the tick candidates

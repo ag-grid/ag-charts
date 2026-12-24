@@ -1,4 +1,4 @@
-import { Debug, Logger, getWindow, jsonDiff } from 'ag-charts-core';
+import { Debug, Logger, type RenderDeadline, getWindow, jsonDiff } from 'ag-charts-core';
 
 import type { EventsHub } from '../../core/eventsHub';
 import type { ChartMode } from '../chartMode';
@@ -64,7 +64,7 @@ export class DataController {
         readonly suppressFieldDotNotation: boolean,
         private readonly eventsHub: EventsHub | undefined,
         private readonly logger: Logger,
-        private readonly renderDeadline?: number
+        private readonly renderDeadline?: RenderDeadline
     ) {}
 
     public async request<

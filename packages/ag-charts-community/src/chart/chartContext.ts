@@ -10,6 +10,7 @@ import {
     type Mutex,
     ReactiveState,
     Scene,
+    type RenderDeadline,
     type StrictHTMLElement,
     createDynamicContext,
     moduleMatchesChartType,
@@ -62,7 +63,7 @@ interface ChartContextVars {
     logger: Logger;
     moduleRegistry: ModuleScope;
     updateMutex: Mutex;
-    renderDeadline?: number;
+    renderDeadline: RenderDeadline;
     cssColorExpressions?: readonly string[];
 }
 

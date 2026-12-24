@@ -1,7 +1,7 @@
 import type { AgTimeInterval, AgTimeIntervalUnit } from 'ag-charts-types';
 
 import { unitEncoding } from './encoding';
-import { checkRenderDeadline } from './renderDeadline';
+import { type RenderDeadline, checkRenderDeadline } from './renderDeadline';
 
 interface TimeIntervalParams {
     unit: AgTimeIntervalUnit;
@@ -91,7 +91,7 @@ interface RangeParams {
     extend?: boolean;
     visibleRange?: [number, number];
     limit?: number;
-    deadline?: number;
+    renderDeadline?: RenderDeadline;
 }
 
 export function intervalExtent(
@@ -185,10 +185,10 @@ export function intervalRange(
         offset,
     } = rangeData(interval, start, stop, params);
 
-    const deadline = params?.deadline;
+    const renderDeadline = params?.renderDeadline;
     const values: Date[] = [];
     for (let e = e0; e <= e1; e += 1) {
-        if ((values.length & 1023) === 0) checkRenderDeadline(deadline);
+        if ((values.length & 1023) === 0) checkRenderDeadline(renderDeadline);
         const d = decode(e, unit, step, utc, offset);
         values.push(d);
     }

@@ -852,7 +852,7 @@ describe('tick label lineHeight', () => {
     it('stops estimating the size of time labels once the render deadline has passed', () => {
         const label = tickLabelOptions({ format: '%d' });
         const domain = [new Date(2024, 0, 1), new Date(2024, 2, 10)];
-        expect(() => timeIntervalMaxLabelSize(label, undefined, domain, 'day', undefined, performance.now())).toThrow(
+        expect(() => timeIntervalMaxLabelSize(label, undefined, domain, 'day', undefined, { deadline: performance.now() })).toThrow(
             'Render deadline exceeded'
         );
     });

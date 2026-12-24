@@ -188,7 +188,7 @@ describe('flowProportionUtil circular-link removal', () => {
 
     it('throws once its render deadline has passed', () => {
         const { nodes, links } = buildGraph([['A', 'B']]);
-        expect(() => computeNodeGraph(nodes, links, false, new Logger(), performance.now())).toThrow(
+        expect(() => computeNodeGraph(nodes, links, false, new Logger(), { deadline: performance.now() })).toThrow(
             'Render deadline exceeded'
         );
     });

@@ -10,6 +10,7 @@ import {
     type NormalisedTextOrSegments,
     OrdinalTimeScale,
     type OverflowStrategy,
+    type RenderDeadline,
     type ResolvedTextAlign,
     type Scale,
     ScaleAlignment,
@@ -907,7 +908,7 @@ export function timeIntervalMaxLabelSize(
     domain: Date[],
     timeInterval: AgTimeInterval | AgTimeIntervalUnit,
     fitOptions?: LabelFit,
-    deadline?: number
+    renderDeadline?: RenderDeadline
 ) {
     const specifier = labelSpecifier(label.format, timeInterval);
 
@@ -926,7 +927,7 @@ export function timeIntervalMaxLabelSize(
     const hierarchyRange =
         hierarchy == null
             ? undefined
-            : intervalRange(hierarchy, new Date(domain[0]), new Date(domain.at(-1)!), { extend: true, deadline });
+            : intervalRange(hierarchy, new Date(domain[0]), new Date(domain.at(-1)!), { extend: true, renderDeadline });
 
     const measurer = cachedTextMeasurer(label);
     // Without primary labels, the labels at hierarchy boundaries are secondary labels, fitted as the rest.
@@ -968,7 +969,7 @@ export function timeIntervalMaxLabelSize(
         const lineHeight = primaryLabel?.lineHeight ?? label.lineHeight;
         const primaryFont = lineHeight === label.lineHeight ? label : { ...label, lineHeight };
         for (const date of hierarchyRange) {
-            checkRenderDeadline(deadline);
+            checkRenderDeadline(renderDeadline);
             const { width, height } = measureFitted(primaryLabelFormatter(date), primaryFont, primaryFitOptions);
 
             maxWidth = Math.max(maxWidth, width + xPadding);

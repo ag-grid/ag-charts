@@ -213,7 +213,6 @@ export class LabelManager {
         let signature = placementSignature(allSources, bounds, avoidsAxisLabels, order, pixelRatio);
         let placedLabels = this.lastPlacedLabels;
         const sourcesReplaced = !sameSources(allSources, this.lastSources);
-        this.lastSources = allSources;
         if (placedLabels == null || sourcesReplaced || signature !== this.lastPlacementSignature) {
             placedLabels = this.computePlacement(placedLabelSources, allSources, bounds, seriesRect, order, pixelRatio);
             if (this.avoidsAxisLabels !== avoidsAxisLabels) {
@@ -222,6 +221,7 @@ export class LabelManager {
             this.lastPlacementSignature = signature;
             this.lastPlacedLabels = placedLabels;
         }
+        this.lastSources = allSources;
 
         let invalidated = false;
         for (const source of placedLabelSources) {

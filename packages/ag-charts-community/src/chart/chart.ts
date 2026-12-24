@@ -7,6 +7,7 @@ import type {
     ModuleInstance,
     NormalisedTextOrSegments,
     RegistryRevision,
+    RenderDeadline,
     RenderDeadlineExceededError,
     Scene,
     SeriesChangeType,
@@ -349,7 +350,6 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
         const container = resources?.container ?? options.processedOptions.container ?? undefined;
         const styleContainer = resources?.styleContainer ?? options.specialOverrides.styleContainer;
         const skipCss = options.specialOverrides.skipCss;
-        this.renderDeadline = options.specialOverrides.renderDeadline;
         if (scene) {
             this._firstAutoSize = false;
             this._lastAutoSize = [scene.width, scene.height, scene.pixelRatio];
@@ -797,17 +797,24 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
         Object.freeze(this);
     }
 
-    requestFactoryUpdate(cb: (chart: Chart) => Promise<void> | void) {
+    /** @param newUpdate The deadline of the update this starts, or absent for work that belongs to the current one. */
+    requestFactoryUpdate(cb: (chart: Chart) => Promise<void> | void, newUpdate?: RenderDeadline) {
         if (this.destroyed) return;
         this._pendingFactoryUpdatesCount++;
+        const updateId = newUpdate ? ++this.requestedUpdateId : undefined;
         this.updateMutex
             .acquire(async () => {
                 if (this.destroyed) return;
+                if (updateId != null) {
+                    this.currentUpdateId = updateId;
+                    this.renderDeadline.deadline = newUpdate?.deadline;
+                }
                 try {
                     await cb(this);
                 } finally {
                     if (!this.destroyed) {
                         this._pendingFactoryUpdatesCount--;
+                        this.clearSettledDeadline();
                     }
                 }
             })
@@ -830,20 +837,36 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
     private runningUpdateType: ChartUpdateType = ChartUpdateType.NONE;
     private currentProcessingUpdateType: ChartUpdateType = ChartUpdateType.NONE;
     private updateShortcutCount = 0;
-    private readonly renderDeadline: number | undefined;
-    /** Kept for the chart's life, as every later update would pass the same deadline. */
-    private renderDeadlineError: RenderDeadlineExceededError | undefined;
+    private readonly renderDeadline: RenderDeadline = {};
+    private requestedUpdateId = 0;
+    private currentUpdateId = 0;
+    private abortedUpdate: { id: number; error: RenderDeadlineExceededError } | undefined;
+    /** Set from an abort until something asks for another update. */
+    private isAborted = false;
     private readonly seriesToUpdate: Set<ISeries<any, any, any>> = new Set();
     private readonly updateMutex = new Mutex();
     private clearCallbackCacheOnUpdate: boolean = false;
     private updateRequestors: Record<string, ChartUpdateType> = {};
 
     private readonly performUpdateTrigger = debouncedCallback(({ count }) => {
-        if (this.destroyed) return;
+        // A pass still queued when its update aborted would run with no deadline.
+        if (this.destroyed || this.isAborted) return;
         this.updateMutex.acquire(this.tryPerformUpdate.bind(this, count)).catch((e) => this.ctx.logger.error(e));
     });
     public update(type = ChartUpdateType.FULL, opts?: UpdateOpts) {
         if (this.destroyed) return;
+
+        if (this.isAborted) {
+            this.isAborted = false;
+            if (this.abortedUpdate?.id === this.requestedUpdateId) {
+                this.requestedUpdateId++;
+                // Kept until here to stop any asynchronous work the aborted update left behind.
+                this.renderDeadline.deadline = undefined;
+            }
+            // The abort can have left any stage half done, for any series.
+            type = ChartUpdateType.FULL;
+            opts = { ...opts, forceNodeDataRefresh: true, seriesToUpdate: this.series };
+        }
 
         const {
             forceNodeDataRefresh = false,
@@ -931,7 +954,7 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
             completed = reEvaluatesCallbacks && this.updateShortcutCount === 0;
         } catch (error) {
             if (isRenderDeadlineExceededError(error)) {
-                this.renderDeadlineError = error;
+                this.abortUpdate(error);
             } else {
                 this.ctx.logger.error(error);
             }
@@ -939,7 +962,51 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
             this._performUpdateNotify.notify();
         } finally {
             this.ctx.validations.endPass('update', completed);
+            this.clearSettledDeadline();
         }
+    }
+
+    private abortUpdate(error: RenderDeadlineExceededError) {
+        const { animationManager, domManager } = this.ctx;
+        animationManager.skipCurrentBatch();
+        this.finishUpdatePasses();
+        domManager.setDataBoolean('updatePending', false);
+        domManager.setDeferring(false);
+
+        // Last, so that any update requested by the calls above is dropped with the rest of this one.
+        this.performUpdateType = ChartUpdateType.NONE;
+        this.abortedUpdate = { id: this.currentUpdateId, error };
+        this.isAborted = true;
+    }
+
+    private finishUpdatePasses() {
+        this.updateShortcutCount = 0;
+        this.updateRequestors = {};
+        this.currentProcessingUpdateType = ChartUpdateType.NONE;
+        this._performUpdateSkipAnimations = false;
+        this.ctx.animationManager.endBatch();
+    }
+
+    private isUpdatePending() {
+        return (
+            this._pendingFactoryUpdatesCount > 0 ||
+            this.performUpdateType !== ChartUpdateType.NONE ||
+            this.runningUpdateType !== ChartUpdateType.NONE ||
+            this.ctx.scene.waitingForUpdate() ||
+            this.data.hasPendingTransactions()
+        );
+    }
+
+    /** Stops a deadline that was met from aborting later work, such as a hover, that has none of its own. */
+    private clearSettledDeadline() {
+        if (this.renderDeadline.deadline !== undefined && !this.isAborted && !this.isUpdatePending()) {
+            this.renderDeadline.deadline = undefined;
+        }
+    }
+
+    private throwIfAborted(updateId: number) {
+        // Aborting one update rejects those before it too, as it carried any of their work still to do.
+        if (this.abortedUpdate != null && this.abortedUpdate.id >= updateId) throw this.abortedUpdate.error;
     }
 
     private async performUpdate(count: number) {
@@ -1089,12 +1156,7 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
             // fallthrough
 
             case ChartUpdateType.NONE:
-                // Do nothing.
-                this.updateShortcutCount = 0;
-                this.updateRequestors = {};
-                this.currentProcessingUpdateType = ChartUpdateType.NONE;
-                this._performUpdateSkipAnimations = false;
-                ctx.animationManager.endBatch();
+                this.finishUpdatePasses();
         }
 
         if (!this.destroyed) {
@@ -1562,15 +1624,10 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
         }
 
         const start = performance.now();
+        const updateId = this.requestedUpdateId;
 
-        while (
-            this._pendingFactoryUpdatesCount > 0 ||
-            this.performUpdateType !== ChartUpdateType.NONE ||
-            this.runningUpdateType !== ChartUpdateType.NONE ||
-            this.ctx.scene.waitingForUpdate() ||
-            this.data.hasPendingTransactions()
-        ) {
-            if (this.renderDeadlineError != null) throw this.renderDeadlineError;
+        while (this.isUpdatePending()) {
+            this.throwIfAborted(updateId);
             if (this.destroyed) break;
 
             if (this._pendingFactoryUpdatesCount > 0) {
@@ -1604,7 +1661,8 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
             }
         }
 
-        if (this.renderDeadlineError != null) throw this.renderDeadlineError;
+        this.throwIfAborted(updateId);
+        this.clearSettledDeadline();
     }
 
     applyOptions(newChartOptions: ChartOptions) {

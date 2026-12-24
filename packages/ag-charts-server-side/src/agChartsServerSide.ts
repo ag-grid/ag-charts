@@ -138,7 +138,7 @@ export class AgChartsServerSide {
 
                 const remaining = Math.max(0, deadline - performance.now());
                 await withTimeout(createdChart.waitForUpdate(), remaining, timeoutMessage);
-                checkRenderDeadline(deadline);
+                checkRenderDeadline({ deadline });
 
                 const exportOptions =
                     format === 'jpeg' && quality !== undefined ? { quality: quality / 100 } : undefined;

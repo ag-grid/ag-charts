@@ -292,7 +292,7 @@ describe('placeLabels', () => {
                     [shapeObstacle(100, 100, 80, 80)],
                     undefined,
                     1,
-                    deadline
+                    { deadline }
                 )
             );
         const baseline = place();

@@ -1,5 +1,6 @@
 import { findMinMax } from '../data/numberArray';
 import { countFractionDigits } from '../data/numbers';
+import type { RenderDeadline } from '../time/renderDeadline';
 import { createTicks, niceTicksDomain } from '../time/ticks';
 
 interface SecondaryTickScale<D> {
@@ -17,7 +18,7 @@ export function calculateNiceSecondaryAxis<D extends number>(
     primaryTickCount: AxisPrimaryTickCount,
     reverse: boolean,
     visibleRange: [number, number],
-    deadline?: number
+    renderDeadline?: RenderDeadline
 ): { domain: D[]; ticks: number[] } {
     // Make secondary axis domain nice using strict tick count, matching the tick count from the primary axis.
     // This is to make the secondary axis grid lines/ tick positions align with the ones from the primary axis.
@@ -33,7 +34,7 @@ export function calculateNiceSecondaryAxis<D extends number>(
 
         // Single value in the primary axis
         const tickCount = 5 * Math.pow(2, -Math.ceil(Math.log2(visibleRange[1] - visibleRange[0])));
-        const { ticks } = createTicks(start, stop, tickCount, undefined, undefined, visibleRange, deadline);
+        const { ticks } = createTicks(start, stop, tickCount, undefined, undefined, visibleRange, renderDeadline);
 
         const d = [scale.toDomain(start), scale.toDomain(stop)];
         if (reverse) d.reverse();

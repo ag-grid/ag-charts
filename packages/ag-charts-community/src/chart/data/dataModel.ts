@@ -1,4 +1,11 @@
-import { Debug, type DomainWithMetadata, Logger, checkRenderDeadline, first } from 'ag-charts-core';
+import {
+    Debug,
+    type DomainWithMetadata,
+    Logger,
+    type RenderDeadline,
+    checkRenderDeadline,
+    first,
+} from 'ag-charts-core';
 
 import type { EventsHub } from '../../core/eventsHub';
 import type { ChartMode } from '../chartMode';
@@ -122,7 +129,7 @@ export class DataModel<
         private readonly mode: ChartMode = 'standalone',
         readonly suppressFieldDotNotation: boolean = false,
         private readonly eventsHub?: EventsHub,
-        private readonly renderDeadline?: number
+        private readonly renderDeadline?: RenderDeadline
     ) {
         // Validate that keys appear before values in the definitions, as output ordering depends
         // on configuration ordering, but we process keys before values.

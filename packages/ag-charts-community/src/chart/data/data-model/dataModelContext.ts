@@ -1,4 +1,4 @@
-import type { Debug, Logger } from 'ag-charts-core';
+import type { Debug, Logger, RenderDeadline } from 'ag-charts-core';
 
 import type { ChartMode } from '../../chartMode';
 import type { BandedDomainConfig } from '../dataDomain';
@@ -62,7 +62,7 @@ export interface DataModelContext<D extends object, K extends keyof D & string> 
     readonly logger: Logger;
 
     /** The owning chart's render deadline */
-    readonly renderDeadline?: number;
+    readonly renderDeadline?: RenderDeadline;
 
     /** Chart operating mode (standalone/integrated) */
     mode: ChartMode;
