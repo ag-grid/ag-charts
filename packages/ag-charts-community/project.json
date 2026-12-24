@@ -75,12 +75,22 @@
     "pack": {
       "executor": "nx:run-commands",
       "dependsOn": ["build"],
-      "inputs": ["allTransitiveOutputs", "{projectRoot}/.npmignore"],
+      "inputs": [
+        "allTransitiveOutputs",
+        "{projectRoot}/.npmignore",
+        "{projectRoot}/static/**/*",
+        "{workspaceRoot}/tools/package/with-static-overlay.sh",
+        "{workspaceRoot}/tools/package/agent-notes.js"
+      ],
       "outputs": ["{workspaceRoot}/dist/{projectRoot}.tgz"],
       "options": {
         "cwd": "{projectRoot}",
         "parallel": false,
-        "commands": ["mkdir -p ../../dist/packages", "yarn pack -o ../../dist/packages/ag-charts-community.tgz"]
+        "commands": [
+          "mkdir -p ../../dist/packages",
+          "node ../../tools/package/agent-notes.js .",
+          "../../tools/package/with-static-overlay.sh static yarn pack -o ../../dist/packages/ag-charts-community.tgz"
+        ]
       }
     },
     "pack:extract": {
