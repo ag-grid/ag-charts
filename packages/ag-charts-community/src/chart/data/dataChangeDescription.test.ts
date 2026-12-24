@@ -1,6 +1,49 @@
 import { testLogger } from 'ag-charts-test';
 
-import { DataSet } from './dataSet';
+import { type IndexTransformationMap, leavesOriginalRowsUntouched } from './dataChangeDescription';
+import { DataSet, type DataSetTransaction } from './dataSet';
+
+describe('leavesOriginalRowsUntouched', () => {
+    const rows = [{ value: 1 }, { value: 2 }, { value: 3 }, { value: 4 }];
+
+    function indexMapOf(transaction: DataSetTransaction<{ value: number }>): IndexTransformationMap {
+        const dataSet = new DataSet([...rows], testLogger);
+        dataSet.addTransaction(transaction);
+        return dataSet.getChangeDescription()!.indexMap;
+    }
+
+    it('accepts rows added at the end', () => {
+        expect(leavesOriginalRowsUntouched(indexMapOf({ add: [{ value: 5 }] }))).toBe(true);
+    });
+
+    it('accepts rows inserted after the last row', () => {
+        expect(leavesOriginalRowsUntouched(indexMapOf({ add: [{ value: 5 }], addIndex: 4 }))).toBe(true);
+    });
+
+    it('rejects rows added at the front', () => {
+        expect(leavesOriginalRowsUntouched(indexMapOf({ add: [{ value: 5 }], addIndex: 0 }))).toBe(false);
+    });
+
+    it('rejects rows inserted before the last row', () => {
+        expect(leavesOriginalRowsUntouched(indexMapOf({ add: [{ value: 5 }], addIndex: 3 }))).toBe(false);
+    });
+
+    it('rejects an update', () => {
+        expect(leavesOriginalRowsUntouched(indexMapOf({ update: [rows[1]] }))).toBe(false);
+    });
+
+    it('rejects an update that comes with rows added at the end', () => {
+        expect(leavesOriginalRowsUntouched(indexMapOf({ add: [{ value: 5 }], update: [rows[1]] }))).toBe(false);
+    });
+
+    it('rejects a removal', () => {
+        expect(leavesOriginalRowsUntouched(indexMapOf({ remove: [rows[3]] }))).toBe(false);
+    });
+
+    it('rejects a removal that comes with rows added at the end', () => {
+        expect(leavesOriginalRowsUntouched(indexMapOf({ add: [{ value: 5 }], remove: [rows[0]] }))).toBe(false);
+    });
+});
 
 describe('DataChangeDescription', () => {
     describe('spliceOps optimization using DataSet', () => {

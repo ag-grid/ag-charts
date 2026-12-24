@@ -185,7 +185,8 @@ export class DataModelResolvers<D extends object, K extends keyof D & string> {
         scope: ScopeProvider,
         searchIds: string[],
         [i0, i1]: [number, number],
-        processedData: ProcessedData<K>
+        processedData: ProcessedData<K>,
+        extendOnAppend: boolean
     ): [number, number] {
         const columnIndices = searchIds.map((searchId) => this.resolveProcessedDataIndexById(scope, searchId));
 
@@ -215,9 +216,13 @@ export class DataModelResolvers<D extends object, K extends keyof D & string> {
         if (rangeLookup == null) {
             rangeLookup = new RangeLookup(values);
             domainRanges.set(cacheKey, rangeLookup);
-        } else if (rangeLookup.isDirty) {
+        } else if (rangeLookup.isDirty || (rangeLookup.hasAppends && !extendOnAppend)) {
             rangeLookup.rebuild(values);
             rangeLookup.isDirty = false;
+            rangeLookup.hasAppends = false;
+        } else if (rangeLookup.hasAppends) {
+            rangeLookup.append(values);
+            rangeLookup.hasAppends = false;
         }
         return rangeLookup.rangeBetween(i0, i1, this.rangeBetweenBuffer);
     }

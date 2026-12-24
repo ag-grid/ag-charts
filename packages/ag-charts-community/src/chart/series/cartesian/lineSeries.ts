@@ -126,6 +126,8 @@ export class LineSeries extends PlacedLabelCartesianSeries<LineSeriesTypes> {
     static override readonly className = 'LineSeries';
     static readonly type = 'line' as const;
 
+    protected override readonly extendsRangeOnAppend = true;
+
     private markerDirty = true;
 
     protected override syncOptionDerivedState(optionsDiff: DeepPartial<NormalisedLineSeriesOptions> | undefined) {
