@@ -206,6 +206,24 @@ interface AreaSeriesTypes extends PlacedLabelSeriesTypes {
     readonly createNodeDataContext: AreaSeriesCreateNodeDatumContext;
 }
 
+/** The rows of one aggregated draw, and what converts them to points. Created once per draw, not per bucket. */
+interface AggregatedRows {
+    invalidData: ReadonlyArray<boolean> | undefined;
+    xValues: any[];
+    yValues: any[];
+    indices: Uint32Array;
+    xScale: ChartAxis['scale'];
+    yScale: ChartAxis['scale'];
+    xOffset: number;
+}
+
+function createRowPoint(rows: AggregatedRows, datumIndex: number): Point {
+    return {
+        x: rows.xScale.convert(rows.xValues[datumIndex]) + rows.xOffset,
+        y: rows.yScale.convert(rows.yValues[datumIndex]),
+    };
+}
+
 function isInvalidDatum(invalidData: ReadonlyArray<boolean> | undefined, yValues: any[], datumIndex: number): boolean {
     // isContinuous accepts any bigint; Number.isFinite rejects every bigint (it never coerces them).
     return invalidData?.[datumIndex] === true || !isContinuous(yValues[datumIndex]);
@@ -639,6 +657,9 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
 
         const fillSpans: LinePathSpan[] = [];
         const strokeSpans: LinePathSpan[] = [];
+        const rows: AggregatedRows = { invalidData, xValues, yValues, indices, xScale, yScale, xOffset };
+        // The rows next to each other in unsorted data are not next to each other on the chart.
+        const canSplit = this.sortOrder('xValue') != null;
         let phantomIndex = 0;
         // The last datum of a bucket is also the first of the next, so keep its converted position to use it twice.
         let carriedDatumIndex = -1;
@@ -657,16 +678,8 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
 
             const phantomSpanDatum = phantomSpans[phantomIndex++];
             if (spanInvalid) {
-                const pieces = this.createUnbrokenPieces(
-                    invalidData,
-                    xValues,
-                    yValues,
-                    indices.subarray(startIndex, endIndex + 1),
-                    xScale,
-                    yScale,
-                    xOffset
-                );
-                if (pieces.length === 0) {
+                const pieces = canSplit ? this.createUnbrokenPieces(rows, startIndex, endIndex) : undefined;
+                if (pieces == null || pieces.length === 0) {
                     fillSpans.push(phantomSpanDatum);
                     strokeSpans.push(phantomSpanDatum);
                 } else {
@@ -772,18 +785,12 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
      * Creates the unbroken pieces that hold the highest and lowest values of a bucket with missing values, in row
      * order. A value with a missing one on both sides has no piece, as it has no line or area without aggregation.
      */
-    private createUnbrokenPieces(
-        invalidData: ReadonlyArray<boolean> | undefined,
-        xValues: any[],
-        yValues: any[],
-        bucketIndices: Uint32Array,
-        xScale: ChartAxis['scale'],
-        yScale: ChartAxis['scale'],
-        xOffset: number
-    ): LinePathSpan[] {
+    private createUnbrokenPieces(rows: AggregatedRows, startIndex: number, endIndex: number): LinePathSpan[] {
+        const { invalidData, xValues, yValues, indices } = rows;
         let highIndex = -1;
         let lowIndex = -1;
-        for (const datumIndex of bucketIndices) {
+        for (let i = startIndex; i <= endIndex; i++) {
+            const datumIndex = indices[i];
             if (isInvalidDatum(invalidData, yValues, datumIndex)) continue;
             if (highIndex === -1 || yValues[datumIndex] > yValues[highIndex]) highIndex = datumIndex;
             if (lowIndex === -1 || yValues[datumIndex] < yValues[lowIndex]) lowIndex = datumIndex;
@@ -792,10 +799,11 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
         const pieces: LinePathSpan[] = [];
         if (highIndex === -1) return pieces;
 
-        const firstIndex = bucketIndices[0];
-        const lastIndex = bucketIndices.at(-1)!;
+        const firstIndex = indices[startIndex];
+        const lastIndex = indices[endIndex];
         let pieceEnd = -1;
-        for (const datumIndex of [Math.min(highIndex, lowIndex), Math.max(highIndex, lowIndex)]) {
+        for (let pass = 0; pass < 2; pass++) {
+            const datumIndex = pass === 0 ? Math.min(highIndex, lowIndex) : Math.max(highIndex, lowIndex);
             if (datumIndex <= pieceEnd) continue;
 
             let pieceStart = datumIndex;
@@ -804,15 +812,12 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
             while (pieceEnd < lastIndex && !isInvalidDatum(invalidData, yValues, pieceEnd + 1)) pieceEnd++;
             if (pieceStart === pieceEnd) continue;
 
-            const toPoint = (index: number): Point => ({
-                x: xScale.convert(xValues[index]) + xOffset,
-                y: yScale.convert(yValues[index]),
-            });
-            const start = toPoint(pieceStart);
-            const end = toPoint(pieceEnd);
+            const start = createRowPoint(rows, pieceStart);
+            const end = createRowPoint(rows, pieceEnd);
             const midPoints: Point[] = [];
-            for (const index of bucketIndices) {
-                if (index > pieceStart && index < pieceEnd) midPoints.push(toPoint(index));
+            for (let i = startIndex; i <= endIndex; i++) {
+                const index = indices[i];
+                if (index > pieceStart && index < pieceEnd) midPoints.push(createRowPoint(rows, index));
             }
             pieces.push({
                 span: { type: 'multi-line', moveTo: false, x0: start.x, y0: start.y, x1: end.x, y1: end.y, midPoints },

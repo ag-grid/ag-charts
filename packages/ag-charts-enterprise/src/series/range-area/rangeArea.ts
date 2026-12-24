@@ -749,37 +749,39 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
      * that hold the bucket's highest and lowest values.
      */
     private expandLonePoint(ctx: RangeAreaSeriesNodeDatumContext, bucketIndex: number, indexData: Uint32Array): void {
-        const { spanPoints, xValues, yHighValues, yLowValues } = ctx;
+        const { spanPoints } = ctx;
         const lonePoint = spanPoints.at(-1);
         if (bucketIndex === -1 || !Array.isArray(lonePoint) || lonePoint.length !== 1) return;
+        // The rows next to each other in unsorted data are not next to each other on the chart.
+        if (this.sortOrder('xValue') == null) return;
 
         const aggIndex = bucketIndex * SPAN;
         const highIndex = indexData[aggIndex + HIGH];
         const lowIndex = indexData[aggIndex + LOW];
+        const extreme0 = Math.min(highIndex, lowIndex);
+        const extreme1 = Math.max(highIndex, lowIndex);
         const firstIndex = Math.min(indexData[aggIndex + X_MIN], indexData[aggIndex + X_MAX]);
         // The next bucket's first row is included, so that a piece reaching the end of this one joins up with it.
         const lastIndex = Math.max(indexData[aggIndex + X_MIN], indexData[aggIndex + X_MAX]) + 1;
-        const isValid = (index: number) =>
-            xValues[index] !== undefined && isContinuous(yHighValues[index]) && isContinuous(yLowValues[index]);
 
         let pieceEnd = -1;
         let isFirst = true;
-        for (const datumIndex of [Math.min(highIndex, lowIndex), Math.max(highIndex, lowIndex)]) {
-            if (datumIndex <= pieceEnd || !isValid(datumIndex)) continue;
+        for (let pass = 0; pass < 2; pass++) {
+            const datumIndex = pass === 0 ? extreme0 : extreme1;
+            if (datumIndex <= pieceEnd || !this.hasValues(ctx, datumIndex)) continue;
 
             let pieceStart = datumIndex;
-            while (pieceStart > firstIndex && isValid(pieceStart - 1)) pieceStart--;
+            while (pieceStart > firstIndex && this.hasValues(ctx, pieceStart - 1)) pieceStart--;
             pieceEnd = datumIndex;
-            while (pieceEnd < lastIndex && isValid(pieceEnd + 1)) pieceEnd++;
+            while (pieceEnd < lastIndex && this.hasValues(ctx, pieceEnd + 1)) pieceEnd++;
             if (pieceStart === pieceEnd) continue;
 
-            const piece: RangeAreaSpanPointDatum[] = [];
-            let previousIndex = -1;
-            for (const index of [pieceStart, Math.min(highIndex, lowIndex), Math.max(highIndex, lowIndex), pieceEnd]) {
-                if (index < pieceStart || index > pieceEnd || index === previousIndex) continue;
-                piece.push(this.createSpanPoint(ctx, index));
-                previousIndex = index;
+            const piece = [this.createSpanPoint(ctx, pieceStart)];
+            if (extreme0 > pieceStart && extreme0 < pieceEnd) piece.push(this.createSpanPoint(ctx, extreme0));
+            if (extreme1 > extreme0 && extreme1 > pieceStart && extreme1 < pieceEnd) {
+                piece.push(this.createSpanPoint(ctx, extreme1));
             }
+            piece.push(this.createSpanPoint(ctx, pieceEnd));
             if (isFirst) {
                 spanPoints.pop();
                 isFirst = false;
@@ -788,6 +790,14 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
             }
             spanPoints.push(piece);
         }
+    }
+
+    private hasValues(ctx: RangeAreaSeriesNodeDatumContext, datumIndex: number): boolean {
+        return (
+            ctx.xValues[datumIndex] !== undefined &&
+            isContinuous(ctx.yHighValues[datumIndex]) &&
+            isContinuous(ctx.yLowValues[datumIndex])
+        );
     }
 
     private createSpanPoint(ctx: RangeAreaSeriesNodeDatumContext, datumIndex: number): RangeAreaSpanPointDatum {
