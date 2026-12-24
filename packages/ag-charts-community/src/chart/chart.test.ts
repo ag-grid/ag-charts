@@ -2423,6 +2423,13 @@ describe('render deadline', () => {
         });
     }
 
+    function slowItemStyler(ms: number) {
+        return vi.fn(() => {
+            busyWait(ms);
+            return undefined;
+        });
+    }
+
     /** Tags `options`, for a create or an update, with a deadline `deadlineMs` from now. */
     function withDeadline<T extends object>(options: T, deadlineMs: number | undefined): T {
         return deadlineMs == null ? options : { ...options, [RENDER_DEADLINE]: performance.now() + deadlineMs };
@@ -2483,10 +2490,7 @@ describe('render deadline', () => {
 
     it('stops at the next update stage when no loop inside a stage checks it', async () => {
         const deadlineMs = 1000;
-        const itemStyler = vi.fn(() => {
-            busyWait(deadlineMs);
-            return undefined;
-        });
+        const itemStyler = slowItemStyler(deadlineMs);
         const options = chartOptions(undefined, { itemStyler });
 
         await expect(createWith(options, deadlineMs).waitForUpdate()).rejects.toThrow('Render deadline exceeded');
@@ -2509,11 +2513,7 @@ describe('render deadline', () => {
         // Each times out in a different stage: while laying out the axes, and while updating the series.
         const slowCallbacks: [string, Mock, (callback: Mock) => AgCartesianChartOptions][] = [
             ['layout', slowFormatter(), (formatter) => chartOptions(formatter)],
-            [
-                'the series update',
-                vi.fn(() => void busyWait(deadlineMs)),
-                (itemStyler) => chartOptions(undefined, { itemStyler }),
-            ],
+            ['the series update', slowItemStyler(deadlineMs), (itemStyler) => chartOptions(undefined, { itemStyler })],
         ];
         const nextOptions = (container: HTMLElement | null | undefined): AgCartesianChartOptions => ({
             ...chartOptions(undefined, { label: { enabled: true } }),
@@ -2650,7 +2650,7 @@ describe('render deadline', () => {
             const { proxy, container } = create(undefined);
             await proxy.waitForUpdate();
             const deadlineMs = 1000;
-            const itemStyler = vi.fn(() => void busyWait(deadlineMs));
+            const itemStyler = slowItemStyler(deadlineMs);
             const pie: AgChartOptions = {
                 data: [{ y: 1 }, { y: 2 }],
                 series: [{ type: 'pie', angleKey: 'y', itemStyler }],
