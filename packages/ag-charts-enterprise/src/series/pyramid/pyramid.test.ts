@@ -701,18 +701,18 @@ describe('PyramidSeries', () => {
             series: [{ type: 'pyramid', stageKey: 'group', valueKey: 'value', label }],
         });
 
+        const invalidWarning = (value: unknown) => [
+            `AG Charts - invalid value of type [${typeof value}] for [${getSeriesAt(chart).id} / yValue] ignored:`,
+            `[${value}]`,
+        ];
+
         it.each([undefined, 'invalid'])(
             'warns that %s is invalid and keeps it from the label formatter',
             async (value) => {
                 const formatter = vi.fn(({ value: labelValue }: { value: number }) => labelValue.toFixed(1));
                 chart = await createEnterpriseChart(invalidOptions(value, { formatter }));
 
-                expectWarningsCalls().toEqual([
-                    [
-                        `AG Charts - invalid value of type [${typeof value}] for [${getSeriesAt(chart).id} / yValue] ignored:`,
-                        `[${value}]`,
-                    ],
-                ]);
+                expectWarningsCalls().toEqual([invalidWarning(value)]);
                 expect(new Set(formatter.mock.calls.map(([params]) => params.value))).toEqual(new Set([7910, 4460]));
             }
         );
@@ -725,14 +725,11 @@ describe('PyramidSeries', () => {
             expectWarningsCalls().toEqual([]);
         });
 
-        it('logs nothing for a stage the legend hides until it is shown', async () => {
+        it('warns about a stage with no value while the legend hides it, as it still blanks the pyramid', async () => {
             chart = await createEnterpriseChart({ ...invalidOptions(8170), legend: { enabled: true } });
             await clickLegendItem(chart, 1);
             await chart.updateDelta({ data: [PYRAMID_EXAMPLE.data![0], { group: 'Develop' }] });
-            expectWarningsCalls().toEqual([]);
-
-            await clickLegendItem(chart, 1);
-            expectWarningsCalls().toHaveLength(1);
+            expectWarningsCalls().toEqual([invalidWarning(undefined)]);
         });
     });
 

@@ -8,7 +8,9 @@ import type {
     NormalisedDropShadowOptions,
     NormalisedHierarchySeriesKeys,
     NormalisedSeriesOptions,
+    NormalisedTextOrSegments,
     Path,
+    RequireOptional,
     Selection,
     SelectionInterface,
 } from 'ag-charts-core';
@@ -32,7 +34,15 @@ import {
     toNumber,
     withoutCasts,
 } from 'ag-charts-core';
-import type { AgActiveItemState, AgGlowOptions, AgItemShadowStyle, FillOptions, StrokeOptions } from 'ag-charts-types';
+import type {
+    AgActiveItemState,
+    AgChartLabelFormatterParams,
+    AgGlowOptions,
+    AgItemShadowStyle,
+    FillOptions,
+    FormatterPropertyType,
+    StrokeOptions,
+} from 'ag-charts-types';
 
 import { HierarchyDataSet } from '../../charts/hierarchyDataSet';
 
@@ -362,6 +372,19 @@ export abstract class HierarchySeries<
     /** Whether `value`, read from `key`, is a colour already warned about, which formatters must not receive. */
     protected isInvalidColor(key: string, value: unknown) {
         return key === this.options.colorKey && value !== undefined && !isConvertibleToNumber(value);
+    }
+
+    protected override getLabelText<TParams extends object>(
+        value: any,
+        datum: any,
+        key: string,
+        property: FormatterPropertyType,
+        domain: any[],
+        labelSource: _ModuleSupport.LabelFormatSource<TParams, any>,
+        baseParams: RequireOptional<TParams> & Omit<AgChartLabelFormatterParams<any>, 'seriesId'>
+    ): NormalisedTextOrSegments {
+        if (this.isInvalidColor(key, value)) return String(value);
+        return super.getLabelText(value, datum, key, property, domain, labelSource, baseParams);
     }
 
     protected abstract updateSelections(): void;

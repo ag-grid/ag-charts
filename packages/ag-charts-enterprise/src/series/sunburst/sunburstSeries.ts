@@ -643,28 +643,26 @@ export class SunburstSeries extends HierarchySeries<
             let labelValue: NormalisedTextOrSegments | undefined;
             if (datum != null && depth != null && labelKey != null) {
                 const value = readLabel?.(datum);
-                labelValue = this.isInvalidColor(labelKey, value)
-                    ? String(value)
-                    : this.getLabelText<AgSunburstSeriesLabelFormatterParams>(
-                          value,
-                          datum,
-                          labelKey,
-                          'label',
-                          [],
-                          this.options.label,
-                          {
-                              depth,
-                              datum,
-                              childrenKey,
-                              colorKey,
-                              colorName,
-                              labelKey,
-                              secondaryLabelKey,
-                              sizeKey,
-                              sizeName,
-                              value,
-                          }
-                      );
+                labelValue = this.getLabelText<AgSunburstSeriesLabelFormatterParams>(
+                    value,
+                    datum,
+                    labelKey,
+                    'label',
+                    [],
+                    this.options.label,
+                    {
+                        depth,
+                        datum,
+                        childrenKey,
+                        colorKey,
+                        colorName,
+                        labelKey,
+                        secondaryLabelKey,
+                        sizeKey,
+                        sizeName,
+                        value,
+                    }
+                );
             }
             if (labelValue === '') {
                 labelValue = undefined;
@@ -673,28 +671,26 @@ export class SunburstSeries extends HierarchySeries<
             let secondaryLabelValue: NormalisedTextOrSegments | undefined;
             if (datum != null && depth != null && secondaryLabelKey != null) {
                 const value = readSecondaryLabel?.(datum);
-                secondaryLabelValue = this.isInvalidColor(secondaryLabelKey, value)
-                    ? String(value)
-                    : this.getLabelText<AgSunburstSeriesLabelFormatterParams>(
-                          value,
-                          datum,
-                          secondaryLabelKey,
-                          'secondaryLabel',
-                          [],
-                          this.options.secondaryLabel,
-                          {
-                              depth,
-                              datum,
-                              childrenKey,
-                              colorKey,
-                              colorName,
-                              labelKey,
-                              secondaryLabelKey,
-                              sizeKey,
-                              sizeName,
-                              value,
-                          }
-                      );
+                secondaryLabelValue = this.getLabelText<AgSunburstSeriesLabelFormatterParams>(
+                    value,
+                    datum,
+                    secondaryLabelKey,
+                    'secondaryLabel',
+                    [],
+                    this.options.secondaryLabel,
+                    {
+                        depth,
+                        datum,
+                        childrenKey,
+                        colorKey,
+                        colorName,
+                        labelKey,
+                        secondaryLabelKey,
+                        sizeKey,
+                        sizeName,
+                        value,
+                    }
+                );
             }
             if (secondaryLabelValue === '') {
                 secondaryLabelValue = undefined;

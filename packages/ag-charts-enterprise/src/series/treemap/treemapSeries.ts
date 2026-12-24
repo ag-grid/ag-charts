@@ -823,28 +823,26 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
             let labelValue: NormalisedTextOrSegments | undefined;
             if (labelStyle.enabled && datum != null && depth != null && labelKey != null) {
                 const value = readLabel?.(datum);
-                labelValue = this.isInvalidColor(labelKey, value)
-                    ? String(value)
-                    : this.getLabelText<AgTreemapSeriesLabelFormatterParams>(
-                          value,
-                          datum,
-                          labelKey,
-                          'label',
-                          [],
-                          labelStyle,
-                          {
-                              depth,
-                              datum,
-                              childrenKey,
-                              colorKey,
-                              colorName,
-                              labelKey,
-                              secondaryLabelKey,
-                              sizeKey,
-                              sizeName,
-                              value,
-                          }
-                      );
+                labelValue = this.getLabelText<AgTreemapSeriesLabelFormatterParams>(
+                    value,
+                    datum,
+                    labelKey,
+                    'label',
+                    [],
+                    labelStyle,
+                    {
+                        depth,
+                        datum,
+                        childrenKey,
+                        colorKey,
+                        colorName,
+                        labelKey,
+                        secondaryLabelKey,
+                        sizeKey,
+                        sizeName,
+                        value,
+                    }
+                );
             }
             if (labelValue === '') {
                 labelValue = undefined;
@@ -853,28 +851,26 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
             let secondaryLabelValue: NormalisedTextOrSegments | undefined;
             if (tile.secondaryLabel.enabled && isLeaf && datum != null && depth != null && secondaryLabelKey != null) {
                 const value = readSecondaryLabel?.(datum);
-                secondaryLabelValue = this.isInvalidColor(secondaryLabelKey, value)
-                    ? String(value)
-                    : this.getLabelText<AgTreemapSeriesLabelFormatterParams>(
-                          value,
-                          datum,
-                          secondaryLabelKey,
-                          'secondaryLabel',
-                          [],
-                          tile.secondaryLabel,
-                          {
-                              depth,
-                              datum,
-                              childrenKey,
-                              colorKey,
-                              colorName,
-                              labelKey,
-                              secondaryLabelKey,
-                              sizeKey,
-                              sizeName,
-                              value,
-                          }
-                      );
+                secondaryLabelValue = this.getLabelText<AgTreemapSeriesLabelFormatterParams>(
+                    value,
+                    datum,
+                    secondaryLabelKey,
+                    'secondaryLabel',
+                    [],
+                    tile.secondaryLabel,
+                    {
+                        depth,
+                        datum,
+                        childrenKey,
+                        colorKey,
+                        colorName,
+                        labelKey,
+                        secondaryLabelKey,
+                        sizeKey,
+                        sizeName,
+                        value,
+                    }
+                );
             }
             if (secondaryLabelValue === '') {
                 secondaryLabelValue = undefined;
