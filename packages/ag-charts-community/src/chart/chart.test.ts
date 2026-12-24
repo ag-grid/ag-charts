@@ -974,11 +974,14 @@ describe('Chart', () => {
                 warnings: 1,
             },
             {
-                name: 'strings with a null in every sampled row',
+                name: 'a null in every row',
                 type: 'scatter',
-                data: Array.from({ length: 9 }, (_, i) => ({ x: i % 2 === 0 ? null : `c${i}`, y: i })),
+                data: [
+                    { x: null, y: 1 },
+                    { x: null, y: 2 },
+                ],
                 axes: ['category', 'number'],
-                nodes: 4,
+                nodes: 0,
                 warnings: 1,
             },
             {

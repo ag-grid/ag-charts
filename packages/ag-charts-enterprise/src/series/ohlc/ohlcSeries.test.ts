@@ -484,11 +484,17 @@ describe('OhlcSeries', () => {
     describe('x axis predicted from data with a missing x', () => {
         const quarters = ['Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q6', 'Q7', 'Q8', 'Q9'];
         const days = ['2020-01-01', '2020-01-02', '2020-01-03'];
-        const rows = (values: unknown[], missing: number) =>
-            values.map((x, i) => ({ x: i === missing ? null : x, open: 5, high: 7, low: 3, close: 6 }));
+        const rows = (values: unknown[], ...missing: number[]) =>
+            values.map((x, i) => ({ x: missing.includes(i) ? null : x, open: 5, high: 7, low: 3, close: 6 }));
 
         it.each([
             { name: 'strings, null in a sampled row', data: rows(quarters, 2), axis: 'category', nodes: 8 },
+            {
+                name: 'strings, null in every sampled row',
+                data: rows(quarters, 0, 2, 4, 6, 8),
+                axis: 'category',
+                nodes: 4,
+            },
             { name: 'strings, null in an unsampled row', data: rows(quarters, 1), axis: 'category', nodes: 8 },
             {
                 name: 'ISO strings under a key that does not name a time',

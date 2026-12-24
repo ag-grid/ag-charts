@@ -1580,11 +1580,17 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
 
         for (const direction of directions) {
             const datumKey = userSeriesOptions[`${direction}Key`];
-            // A missing value is no evidence of the axis type, unless every sampled row is missing one.
-            const rowsWithValue = sampledRows.filter(
-                (datum) => datumKey != null && readDatumKey(datum, datumKey, suppressFieldDotNotation) != null
-            );
-            for (const datum of rowsWithValue.length > 0 ? rowsWithValue : sampledRows) {
+            if (datumKey == null) continue;
+
+            // A missing value is no evidence of the axis type, so look past the sampled rows if they all miss one.
+            const hasValue = (datum: DatumDefault) => readDatumKey(datum, datumKey, suppressFieldDotNotation) != null;
+            let rows = sampledRows.filter(hasValue);
+            if (rows.length === 0) {
+                const firstWithValue = seriesData.find(hasValue);
+                rows = firstWithValue == null ? sampledRows : [firstWithValue];
+            }
+
+            for (const datum of rows) {
                 const axis = predictAxis(direction, datum, userSeriesOptions, suppressFieldDotNotation);
                 if (!axes.has(direction)) {
                     axes.set(direction, axis);
