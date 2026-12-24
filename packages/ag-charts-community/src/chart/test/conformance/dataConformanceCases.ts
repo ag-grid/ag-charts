@@ -108,8 +108,7 @@ function numericKeysByOption(options: SeriesConformanceFixtureOptions): Map<stri
 }
 
 /**
- * Each sampled value or path with a non-finite number, the nodes that have one, every sampled node, and the series'
- * paths that have none.
+ * Each sampled value or path with a non-finite number, the nodes that have one, and the series' paths that have none.
  */
 function nonFiniteGeometry(chart: AgChartInstance) {
     const nonFinite: string[] = [];
@@ -134,7 +133,7 @@ function nonFiniteGeometry(chart: AgChartInstance) {
             if (!prop.startsWith('top@') && !Number.isFinite(value)) addNonFinite(node, `${prop}=${value}`);
         }
     }
-    return { nonFinite, nonFiniteNodes, nodes: new Set(sample.keys()), finiteSeriesPaths };
+    return { nonFinite, nonFiniteNodes, finiteSeriesPaths };
 }
 
 function expectNoNonFiniteGeometry(chart: AgChartInstance) {
@@ -144,7 +143,7 @@ function expectNoNonFiniteGeometry(chart: AgChartInstance) {
 
 /** Only the series has NaN geometry, not the axes, captions or legend, and only in the nodes `expected` allows. */
 function expectNaNGeometry(chart: AgChartInstance, expected: NaNGeometry) {
-    const { nonFinite, nonFiniteNodes, nodes, finiteSeriesPaths } = nonFiniteGeometry(chart);
+    const { nonFinite, nonFiniteNodes, finiteSeriesPaths } = nonFiniteGeometry(chart);
     expect(nonFinite.length, 'NaN values around the kept value').toBeGreaterThan(0);
     expect(
         nonFinite.filter((entry) => !entry.startsWith('series[')),
@@ -155,7 +154,8 @@ function expectNaNGeometry(chart: AgChartInstance, expected: NaNGeometry) {
         return;
     }
     expect(nonFiniteNodes, 'nodes with NaN').toEqual(new Set(expected.nanNodes));
-    expect([...nodes], 'nodes drawn for the valid datums').toEqual(expect.arrayContaining(expected.finiteNodes));
+    const drawnNodes = createSceneGeometrySampler(chart, { includeChrome: true, drawnOnly: true })().keys();
+    expect([...drawnNodes], 'nodes drawn for the valid datums').toEqual(expect.arrayContaining(expected.finiteNodes));
 }
 
 // These series expose no node data built from datums, so only the warnings and the scene can be checked.
