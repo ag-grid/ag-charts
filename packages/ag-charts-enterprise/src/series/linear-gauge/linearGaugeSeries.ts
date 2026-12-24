@@ -5,6 +5,7 @@ import {
     type DynamicContext,
     Group,
     LinearScale,
+    type NormalisedGaugeSeriesStyle,
     type NormalisedLinearGaugeLabelOptions,
     type NormalisedLinearGaugeSeriesOwnOptions,
     type NormalisedTextOrSegments,
@@ -91,6 +92,25 @@ interface GaugeEdges {
     y0: number;
     y1: number;
 }
+
+type NodeRect = Pick<LinearGaugeNodeDatum, 'x0' | 'y0' | 'x1' | 'y1'>;
+type NodeClip = Pick<LinearGaugeNodeDatum, 'clipX0' | 'clipY0' | 'clipX1' | 'clipY1'>;
+type NodeCorners = Pick<
+    LinearGaugeNodeDatum,
+    'topLeftCornerRadius' | 'topRightCornerRadius' | 'bottomRightCornerRadius' | 'bottomLeftCornerRadius'
+>;
+
+/** What `createNodeData` works out once and every node it builds shares. */
+interface GaugeNodeLayout {
+    edges: GaugeEdges;
+    barThickness: number;
+    mainAxisSize: number;
+    insets: Pick<LinearGaugeNodeDatum, 'horizontalInset' | 'verticalInset'>;
+    barStyle: Required<NormalisedGaugeSeriesStyle>;
+    scaleStyle: Required<NormalisedGaugeSeriesStyle>;
+}
+
+const unclipped: NodeClip = { clipX0: undefined, clipY0: undefined, clipX1: undefined, clipY1: undefined };
 
 /** The side of the text to anchor so that it extends in the direction of `component`, or its centre when perpendicular. */
 function alignToward<T, C>(component: number, positive: T, negative: T, centre: C): T | C {
@@ -417,33 +437,72 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
             value,
             segmentation,
             thickness,
-            cornerRadius,
             cornerMode,
             bar,
             scale: scaleOptions,
             label,
             defaultColorRange,
-            defaultScale,
         } = options;
 
         scale.domain = [scaleOptions.min, scaleOptions.max];
         // Required to generate ticks in horizontalLabelInset
         scale.range = horizontal ? [0, seriesRect.width] : [seriesRect.height, 0];
 
-        let axisRotation: number;
-        let sideFlag: 1 | -1;
-        if (horizontal) {
-            sideFlag = 1;
-            axisRotation = Math.PI / -2;
-        } else if (scaleOptions.label.placement === 'before') {
-            sideFlag = 1;
-            axisRotation = 0;
-        } else {
-            sideFlag = -1;
-            axisRotation = 0;
-        }
-
         const valueLabel = label.enabled ? this.labelDatum(label, value) : undefined;
+        const edges = this.resolveGaugeEdges(valueLabel);
+        const { x0, x1, y0, y1 } = edges;
+
+        this.gaugeRect = gaugeEdgesBBox(edges);
+
+        scale.domain = [scaleOptions.min, scaleOptions.max];
+        scale.range = horizontal ? [x0, x1] : [y0, y1];
+
+        const tickData = this.generateScaleTicks();
+        const targets = resolveGaugeTargets(options.targets, options.defaultTarget);
+
+        const [m0, m1] = scale.range;
+        const mainAxisSize = Math.abs(m1 - m0);
+
+        const inset = segmentation.enabled ? segmentation.spacing / 2 : 0;
+
+        const maxTicks = Math.ceil(mainAxisSize);
+        const segments = segmentation.enabled
+            ? getGaugeSegments(segmentation.interval, scale, maxTicks, this.ctx.logger)
+            : undefined;
+
+        const layout: GaugeNodeLayout = {
+            edges,
+            barThickness: Math.min(bar.thickness ?? Math.round(bar.thicknessRatio * thickness), thickness),
+            mainAxisSize,
+            insets: { horizontalInset: horizontal ? inset : 0, verticalInset: horizontal ? 0 : inset },
+            barStyle: getLinearGaugeBarStyle(bar, defaultColorRange, horizontal, scale),
+            scaleStyle: getLinearGaugeScaleStyle(scaleOptions, bar.enabled, defaultColorRange, horizontal, scale),
+        };
+
+        const { nodeData, scaleData } =
+            segments == null && cornerMode === 'item'
+                ? this.createValueSizedNodes(layout)
+                : this.createClippedNodes(layout, segments ?? scale.domain);
+        this.assignMidPoints(scaleData, nodeData);
+
+        const labelData: LinearGaugeLabelDatum[] = valueLabel == null ? [] : [valueLabel];
+        const targetData = this.createTargetData(targets);
+
+        return {
+            itemId: seriesId,
+            nodeData,
+            tickData,
+            targetData,
+            labelData,
+            scaleData,
+        };
+    }
+
+    /** Sizes the gauge across the series area, then makes room for a value label placed outside it. */
+    private resolveGaugeEdges(valueLabel: LinearGaugeLabelDatum | undefined): GaugeEdges {
+        const { horizontal, seriesRect } = this;
+        const { thickness } = this.options;
+
         let x0: number;
         let x1: number;
         let y0: number;
@@ -465,27 +524,28 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
         const reservedPlacement = this.reservedLabelPlacement(valueLabel, (placement) =>
             gaugeEdgesBBox(this.reserveLabelRoom(placement, unreserved))
         );
-        ({ x0, x1, y0, y1 } = this.reserveLabelRoom(reservedPlacement, unreserved));
+        return this.reserveLabelRoom(reservedPlacement, unreserved);
+    }
 
-        this.gaugeRect = gaugeEdgesBBox({ x0, x1, y0, y1 });
+    private generateScaleTicks() {
+        const { options, horizontal, scale, seriesRect } = this;
+        const { scale: scaleOptions, defaultScale } = options;
 
-        const originX = 0;
-        const originY = 0;
-        scale.domain = [scaleOptions.min, scaleOptions.max];
-        scale.range = horizontal ? [x0, x1] : [y0, y1];
+        const axisRotation = horizontal ? Math.PI / -2 : 0;
+        const sideFlag = horizontal || scaleOptions.label.placement === 'before' ? 1 : -1;
 
         const scaleLabel = mergeDefaults(scaleOptions.label, defaultScale.label);
         const { width: sceneWidth, height: sceneHeight } = this.ctx.scene;
         const { fitTextAlign, textBaseline } = this.scaleLabelAlignment();
         const {
-            tickData: { ticks: tickData },
+            tickData: { ticks },
         } = generateTicks({
             scale,
             // Fitting lets `alongBounds` slide end labels inside the chart, as it does for cartesian axes.
             label: { ...scaleLabel, truncate: true },
             parallel: horizontal,
             interval: { values: scaleOptions.interval?.values, step: toNumberOrUndefined(scaleOptions.interval?.step) },
-            tickFormatter: (domain: AgNumericValue[], ticks: AgNumericValue[]) => this.tickFormatter(domain, ticks),
+            tickFormatter: (domain: AgNumericValue[], values: AgNumericValue[]) => this.tickFormatter(domain, values),
             domain: [scaleOptions.min, scaleOptions.max],
             range: this.range,
             reverse: false,
@@ -504,183 +564,165 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
                 : [-seriesRect.y, sceneHeight - seriesRect.y],
             slideAcrossLabels: true,
         });
+        return ticks;
+    }
 
-        const isReversed = false; // Can this be removed?
-
-        const targets = resolveGaugeTargets(options.targets, options.defaultTarget);
+    /** One rect for the scale and one sized to the value, each with its own rounded ends. */
+    private createValueSizedNodes(layout: GaugeNodeLayout) {
+        const { originX, originY, scale } = this;
+        const { value, thickness, cornerRadius, bar } = this.options;
+        const { edges, barThickness, mainAxisSize, barStyle, scaleStyle } = layout;
+        const { x0, x1, y0, y1 } = edges;
 
         const nodeData: LinearGaugeNodeDatum[] = [];
-        const targetData: LinearGaugeTargetDatum[] = [];
-        const labelData: LinearGaugeLabelDatum[] = [];
         const scaleData: LinearGaugeNodeDatum[] = [];
 
-        const [m0, m1] = scale.range;
-        const mainAxisSize = Math.abs(m1 - m0);
+        // convert() maps these whole-domain endpoints to the range ends, so a Number-narrow is precision-safe.
+        const segmentStart = Number(scale.domainMin);
+        const segmentEnd = Number(scale.domainMax);
+        const datum = { value, segmentStart, segmentEnd };
+        const corners: NodeCorners = {
+            topLeftCornerRadius: cornerRadius,
+            topRightCornerRadius: cornerRadius,
+            bottomRightCornerRadius: cornerRadius,
+            bottomLeftCornerRadius: cornerRadius,
+        };
 
-        const containerX = horizontal ? scale.convert(value) : x1;
-        const containerY = horizontal ? y1 : scale.convert(value);
+        if (bar.enabled) {
+            const overhang = this.cornerOverhang(barThickness, mainAxisSize);
+            const inset = this.barCrossInsets(barThickness);
+            const end = this.valuePoint(edges);
+            const rect = {
+                x0: originX + x0 - overhang.x - inset.x,
+                y0: originY + y0 - overhang.y - inset.y,
+                x1: originX + end.x + overhang.x + inset.x,
+                y1: originY + end.y + overhang.y + inset.y,
+            };
+            nodeData.push(this.gaugeNode(layout, `value`, datum, rect, unclipped, corners, barStyle));
+        }
 
-        const inset = segmentation.enabled ? segmentation.spacing / 2 : 0;
-        const horizontalInset = horizontal ? inset : 0;
-        const verticalInset = horizontal ? 0 : inset;
+        const overhang = this.cornerOverhang(thickness, mainAxisSize);
+        const rect = {
+            x0: originX + x0 - overhang.x,
+            y0: originY + y0 - overhang.y,
+            x1: originX + x1 + overhang.x,
+            y1: originY + y1 + overhang.y,
+        };
+        scaleData.push(this.gaugeNode(layout, `scale`, datum, rect, unclipped, corners, scaleStyle));
 
-        const barThickness = Math.min(bar.thickness ?? Math.round(bar.thicknessRatio * thickness), thickness);
+        return { nodeData, scaleData };
+    }
 
-        const barInset = -(thickness - barThickness) / 2;
-        const barXInset = horizontal ? 0 : barInset;
-        const barYInset = horizontal ? barInset : 0;
+    /** How far a rounded rect extends past each end of the main axis. */
+    private cornerOverhang(crossSize: number, mainAxisSize: number) {
+        const overhang = Math.min(this.options.cornerRadius, crossSize / 2, mainAxisSize / 2);
+        return { x: this.horizontal ? overhang : 0, y: this.horizontal ? 0 : overhang };
+    }
 
+    /** How far a bar thinner than the gauge is inset across it; negative, as it is subtracted from the near edge. */
+    private barCrossInsets(barThickness: number) {
+        const barInset = -(this.options.thickness - barThickness) / 2;
+        return { x: this.horizontal ? 0 : barInset, y: this.horizontal ? barInset : 0 };
+    }
+
+    /** The point the value bar ends at, along the main axis and at the far edge across it. */
+    private valuePoint({ x1, y1 }: GaugeEdges) {
+        const { horizontal, scale } = this;
+        const { value } = this.options;
+        return {
+            x: horizontal ? scale.convert(value) : x1,
+            y: horizontal ? y1 : scale.convert(value),
+        };
+    }
+
+    private gaugeNode(
+        { insets }: GaugeNodeLayout,
+        itemId: LinearGaugeNodeDatum['itemId'],
+        datum: LinearGaugeNodeDatum['datum'],
+        rect: NodeRect,
+        clip: NodeClip,
+        corners: NodeCorners,
+        style: Required<NormalisedGaugeSeriesStyle>
+    ): LinearGaugeNodeDatum {
+        return {
+            series: this,
+            itemId,
+            datum,
+            datumIndex: 0,
+            type: NodeDataType.Node,
+            ...rect,
+            ...clip,
+            ...corners,
+            ...insets,
+            style,
+        };
+    }
+
+    /** A scale rect and a full-length bar rect per segment, with the bar rects clipped to the value. */
+    private createClippedNodes(layout: GaugeNodeLayout, segments: AgNumericValue[]) {
+        const { originX, originY, scale } = this;
+        const { value, cornerRadius, cornerMode, bar } = this.options;
+        const { edges, barThickness, barStyle, scaleStyle } = layout;
         const cornersOnAllItems = cornerMode === 'item';
 
-        const maxTicks = Math.ceil(mainAxisSize);
-        let segments = segmentation.enabled
-            ? getGaugeSegments(segmentation.interval, scale, maxTicks, this.ctx.logger)
-            : undefined;
+        const nodeData: LinearGaugeNodeDatum[] = [];
+        const scaleData: LinearGaugeNodeDatum[] = [];
 
-        const barStyle = getLinearGaugeBarStyle(bar, defaultColorRange, horizontal, scale);
-        const scaleStyle = getLinearGaugeScaleStyle(scaleOptions, bar.enabled, defaultColorRange, horizontal, scale);
+        const inset = this.barCrossInsets(barThickness);
+        const end = this.valuePoint(edges);
+        const clip: NodeClip = {
+            clipX0: originX + edges.x0 - inset.x,
+            clipY0: originY + edges.y0 - inset.y,
+            clipX1: originX + end.x + inset.x,
+            clipY1: originY + end.y + inset.y,
+        };
 
-        if (segments == null && cornersOnAllItems) {
-            // convert() maps these whole-domain endpoints to the range ends, so a Number-narrow is precision-safe.
-            const segmentStart = Number(scale.domainMin);
-            const segmentEnd = Number(scale.domainMax);
+        for (let i = 0; i < segments.length - 1; i += 1) {
+            const segmentStart = segments[i + 0];
+            const segmentEnd = segments[i + 1];
             const datum = { value, segmentStart, segmentEnd };
 
+            const isStart = i === 0;
+            const isEnd = i === segments.length - 2;
+
+            const rect = this.segmentRect(edges, scale.convert(segmentStart), scale.convert(segmentEnd));
+
+            const startCornerRadius = cornersOnAllItems || isStart ? cornerRadius : 0;
+            const endCornerRadius = cornersOnAllItems || isEnd ? cornerRadius : 0;
+            const corners = this.segmentCorners(startCornerRadius, endCornerRadius);
+
             if (bar.enabled) {
-                const barAppliedCornerRadius = Math.min(cornerRadius, barThickness / 2, mainAxisSize / 2);
-                const barCornerInset = barAppliedCornerRadius * (isReversed ? -1 : 1);
-
-                const barCornerXInset = horizontal ? barCornerInset : 0;
-                const barCornerYInset = horizontal ? 0 : barCornerInset;
-
-                nodeData.push({
-                    series: this,
-                    itemId: `value`,
-                    datum,
-                    datumIndex: 0,
-                    type: NodeDataType.Node,
-                    x0: originX + x0 - barCornerXInset - barXInset,
-                    y0: originY + y0 - barCornerYInset - barYInset,
-                    x1: originX + containerX + barCornerXInset + barXInset,
-                    y1: originY + containerY + barCornerYInset + barYInset,
-                    clipX0: undefined,
-                    clipY0: undefined,
-                    clipX1: undefined,
-                    clipY1: undefined,
-                    topLeftCornerRadius: cornerRadius,
-                    topRightCornerRadius: cornerRadius,
-                    bottomRightCornerRadius: cornerRadius,
-                    bottomLeftCornerRadius: cornerRadius,
-                    horizontalInset,
-                    verticalInset,
-                    style: barStyle,
-                });
+                nodeData.push(this.gaugeNode(layout, `value-${i}`, datum, rect, clip, corners, barStyle));
             }
 
-            const scaleAppliedCornerRadius = Math.min(cornerRadius, thickness / 2, mainAxisSize / 2);
-            const scaleCornerInset = scaleAppliedCornerRadius * (isReversed ? -1 : 1);
-
-            const scaleCornerXInset = horizontal ? scaleCornerInset : 0;
-            const scaleCornerYInset = horizontal ? 0 : scaleCornerInset;
-
-            scaleData.push({
-                series: this,
-                itemId: `scale`,
-                datum,
-                datumIndex: 0,
-                type: NodeDataType.Node,
-                x0: originX + x0 - scaleCornerXInset,
-                y0: originY + y0 - scaleCornerYInset,
-                x1: originX + x1 + scaleCornerXInset,
-                y1: originY + y1 + scaleCornerYInset,
-                clipX0: undefined,
-                clipY0: undefined,
-                clipX1: undefined,
-                clipY1: undefined,
-                topLeftCornerRadius: cornerRadius,
-                topRightCornerRadius: cornerRadius,
-                bottomRightCornerRadius: cornerRadius,
-                bottomLeftCornerRadius: cornerRadius,
-                horizontalInset,
-                verticalInset,
-                style: scaleStyle,
-            });
-        } else {
-            segments ??= scale.domain;
-
-            const clipX0 = originX + x0 - barXInset;
-            const clipY0 = originY + y0 - barYInset;
-            const clipX1 = originX + containerX + barXInset;
-            const clipY1 = originY + containerY + barYInset;
-
-            for (let i = 0; i < segments.length - 1; i += 1) {
-                const segmentStart = segments[i + 0];
-                const segmentEnd = segments[i + 1];
-                const datum = { value, segmentStart, segmentEnd };
-
-                const isStart = i === 0;
-                const isEnd = i === segments.length - 2;
-
-                const itemStart = scale.convert(segmentStart);
-                const itemEnd = scale.convert(segmentEnd);
-
-                const startCornerRadius = cornersOnAllItems || isStart ? cornerRadius : 0;
-                const endCornerRadius = cornersOnAllItems || isEnd ? cornerRadius : 0;
-                const topLeftCornerRadius = horizontal ? startCornerRadius : endCornerRadius;
-                const topRightCornerRadius = endCornerRadius;
-                const bottomRightCornerRadius = horizontal ? endCornerRadius : startCornerRadius;
-                const bottomLeftCornerRadius = startCornerRadius;
-
-                if (bar.enabled) {
-                    nodeData.push({
-                        series: this,
-                        itemId: `value-${i}`,
-                        datum,
-                        datumIndex: 0,
-                        type: NodeDataType.Node,
-                        x0: originX + (horizontal ? itemStart : x0),
-                        y0: originY + (horizontal ? y0 : itemStart),
-                        x1: originX + (horizontal ? itemEnd : x1),
-                        y1: originY + (horizontal ? y1 : itemEnd),
-                        clipX0,
-                        clipY0,
-                        clipX1,
-                        clipY1,
-                        topLeftCornerRadius,
-                        topRightCornerRadius,
-                        bottomRightCornerRadius,
-                        bottomLeftCornerRadius,
-                        horizontalInset,
-                        verticalInset,
-                        style: barStyle,
-                    });
-                }
-
-                scaleData.push({
-                    series: this,
-                    itemId: `scale-${i}`,
-                    datum,
-                    datumIndex: 0,
-                    type: NodeDataType.Node,
-                    x0: originX + (horizontal ? itemStart : x0),
-                    y0: originY + (horizontal ? y0 : itemStart),
-                    x1: originX + (horizontal ? itemEnd : x1),
-                    y1: originY + (horizontal ? y1 : itemEnd),
-                    clipX0: undefined,
-                    clipY0: undefined,
-                    clipX1: undefined,
-                    clipY1: undefined,
-                    topLeftCornerRadius,
-                    topRightCornerRadius,
-                    bottomRightCornerRadius,
-                    bottomLeftCornerRadius,
-                    horizontalInset,
-                    verticalInset,
-                    style: scaleStyle,
-                });
-            }
+            scaleData.push(this.gaugeNode(layout, `scale-${i}`, datum, rect, unclipped, corners, scaleStyle));
         }
-        for (const dataArray of [scaleData, nodeData]) {
+
+        return { nodeData, scaleData };
+    }
+
+    private segmentRect({ x0, x1, y0, y1 }: GaugeEdges, start: number, end: number): NodeRect {
+        const { originX, originY, horizontal } = this;
+        return {
+            x0: originX + (horizontal ? start : x0),
+            y0: originY + (horizontal ? y0 : start),
+            x1: originX + (horizontal ? end : x1),
+            y1: originY + (horizontal ? y1 : end),
+        };
+    }
+
+    private segmentCorners(startRadius: number, endRadius: number): NodeCorners {
+        const { horizontal } = this;
+        return {
+            topLeftCornerRadius: horizontal ? startRadius : endRadius,
+            topRightCornerRadius: endRadius,
+            bottomRightCornerRadius: horizontal ? endRadius : startRadius,
+            bottomLeftCornerRadius: startRadius,
+        };
+    }
+
+    private assignMidPoints(...dataArrays: LinearGaugeNodeDatum[][]) {
+        for (const dataArray of dataArrays) {
             for (const datum of dataArray) {
                 const dx0 = datum.clipX0 ?? datum.x0;
                 const dx1 = datum.clipX1 ?? datum.x1;
@@ -689,22 +731,20 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
                 datum.midPoint = { x: (dx0 + dx1) / 2, y: (dy0 + dy1) / 2 };
             }
         }
+    }
 
-        if (valueLabel != null) {
-            labelData.push(valueLabel);
-        }
-
-        const targetPlacementRotation = horizontal
+    private createTargetData(targets: Target[]): LinearGaugeTargetDatum[] {
+        const targetPlacementRotation = this.horizontal
             ? horizontalTargetPlacementRotation
             : verticalTargetPlacementRotation;
-        for (let i = 0; i < targets.length; i += 1) {
-            const target = targets[i];
+
+        return targets.map((target, i) => {
             const { value: targetValue, text, shape, size, style } = target;
 
             const targetPoint = this.getTargetPoint(target);
             const targetRotation = toRadians(target.rotation + targetPlacementRotation[target.placement]);
 
-            targetData.push({
+            return {
                 series: this,
                 itemId: `target-${i}`,
                 midPoint: targetPoint,
@@ -720,17 +760,8 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
                 rotation: targetRotation,
                 label: this.getTargetLabel(target),
                 style,
-            });
-        }
-
-        return {
-            itemId: seriesId,
-            nodeData,
-            tickData,
-            targetData,
-            labelData,
-            scaleData,
-        };
+            };
+        });
     }
 
     override findNodeDatum(itemId: AgActiveItemState['itemId']): SeriesNodeDatum | undefined {
