@@ -1579,10 +1579,10 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
         const sampledRows = distribute(0, seriesData.length - 1, 5).map((index) => seriesData[index]);
 
         for (const direction of directions) {
-            const key = userSeriesOptions[`${direction}Key`];
+            const datumKey = userSeriesOptions[`${direction}Key`];
             // A missing value is no evidence of the axis type, unless every sampled row is missing one.
             const rowsWithValue = sampledRows.filter(
-                (datum) => key != null && readDatumKey(datum, key, suppressFieldDotNotation) != null
+                (datum) => datumKey != null && readDatumKey(datum, datumKey, suppressFieldDotNotation) != null
             );
             for (const datum of rowsWithValue.length > 0 ? rowsWithValue : sampledRows) {
                 const axis = predictAxis(direction, datum, userSeriesOptions, suppressFieldDotNotation);
