@@ -49,7 +49,7 @@ function trackMissingValue(missing: Map<string, number>, valueScopes: string | s
 }
 
 /** Warns once per scope, property and type of invalid value. */
-export function warnInvalidValue(logger: Logger, scopes: unknown, id: unknown, value: unknown): void {
+export function warnInvalidValue(logger: Logger, scopes: string | string[], id: string | undefined, value: any): void {
     logger.warnOnce(`invalid value of type [${typeof value}] for [${scopes} / ${id}] ignored:`, `[${value}]`);
 }
 
