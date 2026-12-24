@@ -287,7 +287,6 @@ export {
     resolvePlacementLabelBoxExtent,
     resolvePlacementLabelStyle,
 } from './chart/label';
-export type { LabelFormatSource } from './chart/label';
 export { Marker } from './chart/marker/marker';
 
 export const motion: typeof fromToMotion & typeof resetMotion = { ...fromToMotion, ...resetMotion };

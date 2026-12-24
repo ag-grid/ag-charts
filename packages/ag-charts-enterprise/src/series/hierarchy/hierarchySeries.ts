@@ -7,6 +7,7 @@ import type {
     Node,
     NormalisedDropShadowOptions,
     NormalisedHierarchySeriesKeys,
+    NormalisedSeriesLabelOptions,
     NormalisedSeriesOptions,
     NormalisedTextOrSegments,
     Path,
@@ -380,7 +381,7 @@ export abstract class HierarchySeries<
         key: string,
         property: FormatterPropertyType,
         domain: any[],
-        labelSource: _ModuleSupport.LabelFormatSource<TParams, any>,
+        labelSource: Pick<NormalisedSeriesLabelOptions<TParams, any>, 'formatter' | 'format'>,
         baseParams: RequireOptional<TParams> & Omit<AgChartLabelFormatterParams<any>, 'seriesId'>
     ): NormalisedTextOrSegments {
         if (this.isInvalidColor(key, value)) return String(value);
