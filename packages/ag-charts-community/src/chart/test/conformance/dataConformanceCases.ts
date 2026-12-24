@@ -228,13 +228,6 @@ const KNOWN_DEFECTS: KnownDefect[] = [
         checks: ['finite'],
     },
     {
-        reference: 'AG-19819',
-        defect: 'with category x values, one missing x makes the x axis a time axis, so every datum is dropped as an unsupported time value',
-        seriesTypes: ['candlestick', 'hlc', 'ohlc'],
-        rows: ['position key'],
-        checks: ['other warnings', 'warning id', 'nodes', 'dropped', 'pixels'],
-    },
-    {
         reference: 'AG-19820',
         defect: 'an invalid value warns as out of Number range and reaches the label formatter',
         seriesTypes: ['pyramid'],

@@ -26,8 +26,10 @@ import {
     expectNoAnimation,
     expectPixelIdenticalAcrossMagnitude,
     expectWarningsCalls,
+    findAxis,
     focusIndicatorContainsCanvasPoint,
     getSeriesAt,
+    getSeriesNodeData,
     getSeriesOptions,
     isoEpochPair,
     magnitudePair,
@@ -475,6 +477,33 @@ describe('OhlcSeries', () => {
 
             const [legendDatum] = getSeriesInstance(chart, OhlcSeries).getLegendData('category');
             expect(legendDatum.label.text).toBe('OhlcSeries-1');
+            chart.destroy();
+        });
+    });
+
+    describe('x axis predicted from data with a missing x', () => {
+        const quarters = ['Q1', 'Q2', 'Q3', 'Q4', 'Q5', 'Q6', 'Q7', 'Q8', 'Q9'];
+        const days = ['2020-01-01', '2020-01-02', '2020-01-03'];
+        const rows = (values: unknown[], missing: number) =>
+            values.map((x, i) => ({ x: i === missing ? null : x, open: 5, high: 7, low: 3, close: 6 }));
+
+        it.each([
+            { name: 'strings, null in a sampled row', data: rows(quarters, 2), axis: 'category', nodes: 8 },
+            { name: 'strings, null in an unsampled row', data: rows(quarters, 1), axis: 'category', nodes: 8 },
+            {
+                name: 'ISO strings under a key that does not name a time',
+                data: rows(days, 1),
+                axis: 'category',
+                nodes: 2,
+            },
+        ])('$name', async ({ data, axis, nodes }) => {
+            const chart = await createEnterpriseChart({ data, series: [{ ...OHLC_SERIES, xKey: 'x' }] });
+
+            expect(findAxis(chart, 'x').type).toBe(axis);
+            expect(getSeriesNodeData(chart)).toHaveLength(nodes);
+            expectWarningsCalls().toEqual([
+                ['AG Charts - invalid value of type [object] for [OhlcSeries-1 / xValue] ignored:', '[null]'],
+            ]);
             chart.destroy();
         });
     });

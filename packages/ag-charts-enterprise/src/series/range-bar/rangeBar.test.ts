@@ -40,6 +40,7 @@ import {
     expectRedrawWithSameDataIsStable,
     expectSceneTrajectory,
     expectWarningsCalls,
+    findAxis,
     focusIndicatorContainsCanvasPoint,
     getSeriesAggregationInternals,
     getSeriesContextNodeData,
@@ -2009,6 +2010,20 @@ describe('RangeBarSeries', () => {
             expectWarningsCalls().toMatchInlineSnapshot(`[]`);
             await compare();
         });
+    });
+
+    it('should predict a time axis from dates with a null', async () => {
+        chart = await createEnterpriseChart({
+            data: [
+                { x: new Date(2020, 0, 1), low: 1, high: 2 },
+                { x: null, low: 1, high: 2 },
+                { x: new Date(2022, 0, 1), low: 1, high: 2 },
+            ],
+            series: [{ type: 'range-bar', xKey: 'x', yLowKey: 'low', yHighKey: 'high' }],
+        });
+
+        expect(findAxis(chart, 'x').type).toBe('time');
+        expectWarningsCalls().toHaveLength(1);
     });
 
     describe('undefined category key', () => {

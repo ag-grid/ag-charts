@@ -35,7 +35,7 @@ import { BarSeries } from './series/cartesian/barSeries';
 import { LineSeries } from './series/cartesian/lineSeries';
 import { findAxis, getAxisLayoutState, getSeriesRect } from './test/axisAccessors';
 import { firePreSeriesUpdate, waitForUpdateQueueDrain } from './test/chartAccessors';
-import { getSeriesAt, getSeriesContextNodeData } from './test/seriesAccessors';
+import { getSeriesAt, getSeriesContextNodeData, getSeriesNodeData } from './test/seriesAccessors';
 import {
     MIN_TOOLTIP_HIDE_DELAY,
     captureUncaught,
@@ -918,6 +918,101 @@ describe('Chart', () => {
                 { x: 2, y: 30 },
                 { x: 3, y: 40 },
             ]);
+        });
+    });
+
+    describe('axes predicted from data with missing values', () => {
+        const dates = [new Date(2020, 0, 1), null, new Date(2022, 0, 1)].map((x) => ({ x, y: 1 }));
+        const series = { xKey: 'x', yKey: 'y' } as const;
+
+        it.each<{
+            name: string;
+            type: 'bar' | 'histogram' | 'line' | 'scatter';
+            data: unknown[];
+            axes: [x: string, y: string];
+            nodes: number;
+            warnings: number;
+        }>([
+            {
+                name: 'strings with a missing key',
+                type: 'scatter',
+                data: [{ x: 'a', y: 1 }, { y: 2 }, { x: 'c', y: 3 }],
+                axes: ['category', 'number'],
+                nodes: 2,
+                warnings: 0,
+            },
+            {
+                name: 'strings with a null row',
+                type: 'scatter',
+                data: [{ x: 'a', y: 1 }, null, { x: 'c', y: 3 }],
+                axes: ['category', 'number'],
+                nodes: 2,
+                warnings: 0,
+            },
+            {
+                name: 'strings with a null y',
+                type: 'scatter',
+                data: [
+                    { x: 'a', y: 1 },
+                    { x: 'b', y: null },
+                    { x: 'c', y: 3 },
+                ],
+                axes: ['category', 'number'],
+                nodes: 2,
+                warnings: 1,
+            },
+            {
+                name: 'arrays with a null',
+                type: 'scatter',
+                data: [
+                    { x: ['a', 'b'], y: 1 },
+                    { x: null, y: 2 },
+                    { x: ['a', 'c'], y: 3 },
+                ],
+                axes: ['grouped-category', 'number'],
+                nodes: 2,
+                warnings: 1,
+            },
+            {
+                name: 'strings with a null in every sampled row',
+                type: 'scatter',
+                data: Array.from({ length: 9 }, (_, i) => ({ x: i % 2 === 0 ? null : `c${i}`, y: i })),
+                axes: ['category', 'number'],
+                nodes: 4,
+                warnings: 1,
+            },
+            {
+                name: 'dates mixed with a string',
+                type: 'line',
+                data: [...dates, { x: 'a', y: 1 }],
+                axes: ['category', 'number'],
+                nodes: 3,
+                warnings: 3,
+            },
+            {
+                name: 'dates with a null',
+                type: 'scatter',
+                data: dates,
+                axes: ['time', 'number'],
+                nodes: 2,
+                warnings: 1,
+            },
+            { name: 'dates with a null', type: 'line', data: dates, axes: ['time', 'number'], nodes: 2, warnings: 1 },
+            { name: 'dates with a null', type: 'bar', data: dates, axes: ['time', 'number'], nodes: 2, warnings: 1 },
+            {
+                name: 'dates with a null',
+                type: 'histogram',
+                data: dates,
+                axes: ['time', 'number'],
+                nodes: 14,
+                warnings: 1,
+            },
+        ])('$type: $name', async ({ type, data, axes, nodes, warnings }) => {
+            chart = deproxy(await createChart({ data, series: [{ ...series, type }] } as AgCartesianChartOptions));
+
+            expect([findAxis(chart, 'x').type, findAxis(chart, 'y').type]).toEqual(axes);
+            expect(getSeriesNodeData(chart)).toHaveLength(nodes);
+            expectWarningsCalls().toHaveLength(warnings);
         });
     });
 

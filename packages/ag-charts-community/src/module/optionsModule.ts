@@ -44,6 +44,7 @@ import {
     mergeDefaults,
     mergeDefaultsWithOpaqueKeys,
     mergeWithOpaqueKeys,
+    readDatumKey,
     setDocument,
     setWindow,
     shallowClone,
@@ -1575,11 +1576,15 @@ export class ChartOptions<T extends AgChartOptions = AgChartOptions> {
         if (!predictAxis) return;
 
         const axes = new Map<ChartAxisDirection, SeriesPredictAxis<SeriesType> | undefined>();
-        const indices = distribute(0, seriesData.length - 1, 5);
+        const sampledRows = distribute(0, seriesData.length - 1, 5).map((index) => seriesData[index]);
 
-        for (const index of indices) {
-            const datum = seriesData[index];
-            for (const direction of directions) {
+        for (const direction of directions) {
+            const key = userSeriesOptions[`${direction}Key`];
+            // A missing value is no evidence of the axis type, unless every sampled row is missing one.
+            const rowsWithValue = sampledRows.filter(
+                (datum) => key != null && readDatumKey(datum, key, suppressFieldDotNotation) != null
+            );
+            for (const datum of rowsWithValue.length > 0 ? rowsWithValue : sampledRows) {
                 const axis = predictAxis(direction, datum, userSeriesOptions, suppressFieldDotNotation);
                 if (!axes.has(direction)) {
                     axes.set(direction, axis);
