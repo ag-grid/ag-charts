@@ -9,6 +9,7 @@ import {
     AGGREGATION_MIN_RANGE,
     AGGREGATION_SPAN,
     aggregationRangeFittingPoints,
+    compactAggregationIndices,
     computeExtremesAggregation,
     createAggregationIndices,
     epochColumnForTimeScale,
@@ -132,6 +133,21 @@ describe('aggregationRangeFittingPoints', () => {
 
         expect(maxRange).toBeLessThanOrEqual(nextPowerOf2(xValues.length));
     });
+
+    // Epoch times with a smallest gap of 1 ms. 5000 rows are capped at 8192 buckets.
+    const rows = Array.from({ length: 5000 });
+
+    it('gives the cap, not a negative count, for a 14 day range', () => {
+        expect(aggregationRangeFittingPoints(rows, 0, 1_209_600_000, { smallestKeyInterval: 1 })).toBe(8192);
+    });
+
+    it('gives the cap, not zero, for a 26 day range', () => {
+        expect(aggregationRangeFittingPoints(rows, 0, 2_246_400_000, { smallestKeyInterval: 1 })).toBe(8192);
+    });
+
+    it('gives the cap, not 16, for a range just above 2^32', () => {
+        expect(aggregationRangeFittingPoints(rows, 0, 4_294_967_396, { smallestKeyInterval: 1 })).toBe(8192);
+    });
 });
 
 describe('createAggregationIndices', () => {
@@ -154,6 +170,64 @@ describe('createAggregationIndices', () => {
             expect(indexData[i * AGGREGATION_SPAN + AGGREGATION_INDEX_X_MIN]).not.toBe(AGGREGATION_INDEX_UNSET);
             expect(negativeIndexData![i * AGGREGATION_SPAN + AGGREGATION_INDEX_X_MIN]).toBe(AGGREGATION_INDEX_UNSET);
         }
+    });
+});
+
+describe('buckets with missing y values', () => {
+    const xValues = [0, 1, 2, 3];
+
+    it('keeps the peak of a bucket whose first y is missing', () => {
+        const yValues = [undefined, 20, 60, 30];
+        const { indexData, valueData } = createAggregationIndices(xValues, yValues, yValues, 0, 3, 1);
+
+        expect(indexData[AGGREGATION_INDEX_Y_MAX]).toBe(2);
+        expect(valueData[AGGREGATION_INDEX_Y_MAX]).toBe(60);
+    });
+
+    it('keeps the lowest value of a bucket whose first y is missing', () => {
+        const yValues = [undefined, 20, 10, 30];
+        const { indexData, valueData } = createAggregationIndices(xValues, yValues, yValues, 0, 3, 1);
+
+        expect(indexData[AGGREGATION_INDEX_Y_MIN]).toBe(2);
+        expect(valueData[AGGREGATION_INDEX_Y_MIN]).toBe(10);
+    });
+
+    it('keeps the negative peak of a split bucket whose first y is missing', () => {
+        const yValues = [undefined, -20, -60, -30];
+        const { negativeIndexData, negativeValueData } = createAggregationIndices(xValues, yValues, yValues, 0, 3, 1, {
+            split: true,
+        });
+
+        expect(negativeIndexData![AGGREGATION_INDEX_Y_MIN]).toBe(2);
+        expect(negativeValueData![AGGREGATION_INDEX_Y_MIN]).toBe(-60);
+    });
+
+    it('keeps the negative value nearest zero of a split bucket whose first y is missing', () => {
+        const yValues = [undefined, -20, -10, -30];
+        const { negativeIndexData, negativeValueData } = createAggregationIndices(xValues, yValues, yValues, 0, 3, 1, {
+            split: true,
+        });
+
+        expect(negativeIndexData![AGGREGATION_INDEX_Y_MAX]).toBe(2);
+        expect(negativeValueData![AGGREGATION_INDEX_Y_MAX]).toBe(-10);
+    });
+
+    it('keeps the peak when merging with a bucket that has no valid y', () => {
+        const yValues = [20, 60, undefined, undefined];
+        const { indexData, valueData } = createAggregationIndices(xValues, yValues, yValues, 0, 3, 2);
+        const merged = compactAggregationIndices(indexData, valueData, 2);
+
+        expect(merged.indexData[AGGREGATION_INDEX_Y_MAX]).toBe(1);
+        expect(merged.valueData[AGGREGATION_INDEX_Y_MAX]).toBe(60);
+    });
+
+    it('keeps the lowest value when merging with a bucket that has no valid y', () => {
+        const yValues = [20, 60, undefined, undefined];
+        const { indexData, valueData } = createAggregationIndices(xValues, yValues, yValues, 0, 3, 2);
+        const merged = compactAggregationIndices(indexData, valueData, 2);
+
+        expect(merged.indexData[AGGREGATION_INDEX_Y_MIN]).toBe(0);
+        expect(merged.valueData[AGGREGATION_INDEX_Y_MIN]).toBe(20);
     });
 });
 
