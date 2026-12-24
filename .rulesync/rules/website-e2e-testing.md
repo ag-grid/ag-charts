@@ -109,8 +109,6 @@ Baselines are named per project, so `*-firefox-linux.png` and `*-webkit-linux.pn
 
 ## `NX_BASE` must resolve, or be unset — never a ref that only exists in CI
 
-`e2e/changed-examples.ts` scopes the example sweeps to what changed relative to `NX_BASE`. An **unset** `NX_BASE` is a supported mode: every example is treated as changed. A **set-but-unresolvable** one used to be fatal — `git diff` exited non-zero, `execSync` threw at *collection* time, and the entire `test:e2e` invocation failed before a single test ran, taking `examples-snapshots.spec.ts` and `gallery-examples.spec.ts` with it.
+`e2e/changed-examples.ts` scopes the example sweeps to what changed relative to `NX_BASE`. If `NX_BASE` is unset or doesn't resolve, every example is treated as changed. The AI Workflow pipeline exports `NX_BASE=latest-success`, which does not resolve inside the Dockerised Playwright container, so those runs sweep every example.
 
-The AI Workflow pipeline exports `NX_BASE=latest-success`, which does not resolve inside the Dockerised Playwright container — so an agent-driven e2e run hit exactly this and lost the whole run (AG-18074). `changed-examples.ts` now degrades to the every-example-changed path instead of throwing, so this is no longer fatal.
-
-Still: when you invoke the suite by hand, either leave `NX_BASE` unset or pass a ref that resolves **in the container** (`HEAD~1`, a SHA). Setting it to a CI-only alias silently widens the run to every example rather than scoping it — safe, but slow.
+When you invoke the suite by hand, either leave `NX_BASE` unset or pass a ref that resolves **in the container** (`HEAD~1`, a SHA). A CI-only alias silently widens the run to every example: safe, but slow.
