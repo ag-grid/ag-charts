@@ -580,12 +580,17 @@ export abstract class OhlcSeriesBase<
     }
 
     /**
-     * Finds the row nearest to the bucket's edge with a value. Only sorted rows are in x order, so `datumIndex`,
-     * a row known to have values, stands in for the edge of unsorted ones.
+     * Finds the row nearest to the bucket's edge with a value. Rows are in x order when they are sorted, or on
+     * a category axis. Otherwise `datumIndex`, a row known to have values, stands in for the edge.
      */
-    private findEdgeIndex(values: any[], edgeIndex: number, datumIndex: number): number {
+    private findEdgeIndex(
+        ctx: OhlcSeriesNodeDatumContext,
+        values: any[],
+        edgeIndex: number,
+        datumIndex: number
+    ): number {
         if (isContinuous(values[edgeIndex])) return edgeIndex;
-        if (this.sortOrder('xValue') == null) return datumIndex;
+        if (ctx.xScale.type !== 'category' && this.sortOrder('xValue') == null) return datumIndex;
 
         const step = Math.sign(datumIndex - edgeIndex);
         while (edgeIndex !== datumIndex && !isContinuous(values[edgeIndex])) {
@@ -607,8 +612,8 @@ export abstract class OhlcSeriesBase<
         const highIndex = indexData[aggIndex + HIGH];
         const lowIndex = indexData[aggIndex + LOW];
 
-        scratch.openValue = ctx.openValues[this.findEdgeIndex(ctx.openValues, openIndex, datumIndex)];
-        scratch.closeValue = ctx.closeValues[this.findEdgeIndex(ctx.closeValues, closeIndex, datumIndex)];
+        scratch.openValue = ctx.openValues[this.findEdgeIndex(ctx, ctx.openValues, openIndex, datumIndex)];
+        scratch.closeValue = ctx.closeValues[this.findEdgeIndex(ctx, ctx.closeValues, closeIndex, datumIndex)];
         scratch.highValue = ctx.highValues[highIndex];
         scratch.lowValue = ctx.lowValues[lowIndex];
         scratch.isRising = scratch.closeValue > scratch.openValue;

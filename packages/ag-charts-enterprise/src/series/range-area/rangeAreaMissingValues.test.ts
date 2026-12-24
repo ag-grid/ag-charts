@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
-import type { AgCartesianChartOptions, AgChartInstance, AgRangeAreaSeriesOptions } from 'ag-charts-community';
+import type {
+    AgCartesianAxisOptions,
+    AgCartesianChartOptions,
+    AgChartInstance,
+    AgRangeAreaSeriesOptions,
+} from 'ag-charts-community';
 import { isPainted, setupMockCanvas, setupMockConsole, stripAxes } from 'ag-charts-community-test';
 
 import { createEnterpriseChart } from '../../test/utils';
@@ -11,6 +16,9 @@ const DATA = Array.from({ length: 8_000 }, (_, x) => {
     if (x % 10 === 0) return { x };
     return { x, low: 10, high: x > 4_000 && x < 4_010 ? 80 : 20 };
 });
+
+// The same rows on a category axis, whose keys have no numeric order.
+const CATEGORY_DATA = DATA.map((row) => ({ ...row, x: `row ${row.x}` }));
 
 // The same number of rows in a mixed order. The left of the chart is low, the right is high and the middle is missing.
 const UNSORTED_DATA = Array.from({ length: 8_000 }, (_, i) => {
@@ -30,7 +38,11 @@ describe('Aggregated range area series with missing values', () => {
         chart = undefined;
     });
 
-    async function createRangeAreaChart(data: object[], seriesOptions?: Partial<AgRangeAreaSeriesOptions>) {
+    async function createRangeAreaChart(
+        data: object[],
+        seriesOptions?: Partial<AgRangeAreaSeriesOptions>,
+        xAxis: AgCartesianAxisOptions = { type: 'number', nice: false }
+    ) {
         const options: AgCartesianChartOptions = {
             padding: { top: 0, right: 0, bottom: 0, left: 0 },
             animation: { enabled: false },
@@ -38,7 +50,7 @@ describe('Aggregated range area series with missing values', () => {
             data,
             series: [{ type: 'range-area', xKey: 'x', yLowKey: 'low', yHighKey: 'high', ...seriesOptions }],
             axes: stripAxes({
-                x: { type: 'number' as const, nice: false },
+                x: { ...xAxis },
                 y: { type: 'number' as const, nice: false, min: 0, max: 100 },
             }),
         };
@@ -53,6 +65,11 @@ describe('Aggregated range area series with missing values', () => {
     it('draws the line of a peak between two gaps', async () => {
         await createRangeAreaChart(DATA, { fillOpacity: 0, item: { high: { strokeWidth: 4 } } });
         expect(isPainted(ctx.snapshot(), 400, 120)).toBe(true);
+    });
+
+    it('fills a peak between two gaps on a category axis', async () => {
+        await createRangeAreaChart(CATEGORY_DATA, {}, { type: 'category' });
+        expect(isPainted(ctx.snapshot(), 400, 300)).toBe(true);
     });
 
     it('leaves the middle of an unsorted chart empty when its rows are missing', async () => {

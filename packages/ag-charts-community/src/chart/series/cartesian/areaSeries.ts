@@ -661,8 +661,8 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
         const fillSpans: LinePathSpan[] = [];
         const strokeSpans: LinePathSpan[] = [];
         const rows: AggregatedRows = { invalidData, xValues, yValues, indices, xScale, yScale, xOffset };
-        // The rows next to each other in unsorted data are not next to each other on the chart.
-        const canSplit = this.sortOrder('xValue') != null;
+        // Neighbouring rows are neighbours on the chart when they are sorted, or on a category axis, which keeps row order.
+        const canSplit = xScale.type === 'category' || this.sortOrder('xValue') != null;
         let phantomIndex = 0;
         // The last datum of a bucket is also the first of the next, so keep its converted position to use it twice.
         let carriedDatumIndex = -1;

@@ -752,8 +752,8 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
         const { spanPoints } = ctx;
         const lonePoint = spanPoints.at(-1);
         if (bucketIndex === -1 || !Array.isArray(lonePoint) || lonePoint.length !== 1) return;
-        // The rows next to each other in unsorted data are not next to each other on the chart.
-        if (this.sortOrder('xValue') == null) return;
+        // Neighbouring rows are neighbours on the chart when they are sorted, or on a category axis, which keeps row order.
+        if (ctx.xScale.type !== 'category' && this.sortOrder('xValue') == null) return;
 
         const aggIndex = bucketIndex * SPAN;
         const highIndex = indexData[aggIndex + HIGH];
