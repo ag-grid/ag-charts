@@ -107,25 +107,34 @@ function numericKeysByOption(options: SeriesConformanceFixtureOptions): Map<stri
     return byOption;
 }
 
-/** Each sampled value or path with a non-finite number, and the series' paths that have none. */
+/**
+ * Each sampled value or path with a non-finite number, the nodes that have one, every sampled node, and the series'
+ * paths that have none.
+ */
 function nonFiniteGeometry(chart: AgChartInstance) {
     const nonFinite: string[] = [];
+    const nonFiniteNodes = new Set<string>();
     const finiteSeriesPaths: string[] = [];
+    const addNonFinite = (node: string, value: string) => {
+        nonFinite.push(`${node}.${value}`);
+        nonFiniteNodes.add(node);
+    };
     const sampleGeometry = createSceneGeometrySampler(chart, {
         includeChrome: true,
         onSvgPath: (node, svgPath) => {
-            if (/NaN|Infinity/.test(svgPath)) nonFinite.push(`${node}.svgPath=${svgPath.slice(0, 80)}`);
+            if (/NaN|Infinity/.test(svgPath)) addNonFinite(node, `svgPath=${svgPath.slice(0, 80)}`);
             else if (node.startsWith('series[')) finiteSeriesPaths.push(node);
         },
     });
-    for (const [node, props] of sampleGeometry()) {
+    const sample = sampleGeometry();
+    for (const [node, props] of sample) {
         for (const prop of Object.keys(props)) {
             const value = props[prop];
             // A `top@<i>` station has no crossing where a series draws a gap, which is how it drops a datum.
-            if (!prop.startsWith('top@') && !Number.isFinite(value)) nonFinite.push(`${node}.${prop}=${value}`);
+            if (!prop.startsWith('top@') && !Number.isFinite(value)) addNonFinite(node, `${prop}=${value}`);
         }
     }
-    return { nonFinite, finiteSeriesPaths };
+    return { nonFinite, nonFiniteNodes, nodes: new Set(sample.keys()), finiteSeriesPaths };
 }
 
 function expectNoNonFiniteGeometry(chart: AgChartInstance) {
@@ -133,15 +142,20 @@ function expectNoNonFiniteGeometry(chart: AgChartInstance) {
     expect(nonFinite.slice(0, 8), `${nonFinite.length} non-finite values, the first`).toEqual([]);
 }
 
-/** Only the series has NaN geometry, not the axes, captions or legend; a `blank` series has it in every path. */
-function expectNaNGeometry(chart: AgChartInstance, blank: boolean) {
-    const { nonFinite, finiteSeriesPaths } = nonFiniteGeometry(chart);
+/** Only the series has NaN geometry, not the axes, captions or legend, and only in the nodes `expected` allows. */
+function expectNaNGeometry(chart: AgChartInstance, expected: NaNGeometry) {
+    const { nonFinite, nonFiniteNodes, nodes, finiteSeriesPaths } = nonFiniteGeometry(chart);
     expect(nonFinite.length, 'NaN values around the kept value').toBeGreaterThan(0);
     expect(
         nonFinite.filter((entry) => !entry.startsWith('series[')),
         'non-finite values outside the series'
     ).toEqual([]);
-    if (blank) expect(finiteSeriesPaths, 'paths drawn by a blank series').toEqual([]);
+    if ('blank' in expected) {
+        expect(finiteSeriesPaths, 'paths drawn by a blank series').toEqual([]);
+        return;
+    }
+    expect(nonFiniteNodes, 'nodes with NaN').toEqual(new Set(expected.nanNodes));
+    expect([...nodes], 'nodes drawn for the valid datums').toEqual(expect.arrayContaining(expected.finiteNodes));
 }
 
 // These series expose no node data built from datums, so only the warnings and the scene can be checked.
@@ -328,17 +342,46 @@ const KEEPS_INVALID_VALUES = new Set([
     'radial-column',
 ]);
 
+/**
+ * Kept values that may still warn, as long as the warning is about an invalid value. Pyramid is to warn that it ignored
+ * these once AG-19820 is fixed.
+ */
+const MAY_WARN_FOR_KEPT_VALUE: Record<string, InvalidKind[]> = { pyramid: ['undefined', 'string'] };
+
 const EVERY_INVALID_KIND = Object.keys(INVALID_VALUES) as InvalidKind[];
 
 /**
- * Intended: the kinds of kept value that leave NaN in the series' geometry, where it draws a gap. A `blank` series draws
- * no shape at all for such a value, not even for the valid datums.
+ * The nodes that hold NaN, and those of the valid datums, which must be drawn without it. A `blank` series draws no
+ * shape at all, not even for the valid datums.
  */
-const NAN_GEOMETRY: Record<string, { kinds: InvalidKind[]; blank?: true }> = {
-    'cone-funnel': { kinds: EVERY_INVALID_KIND },
-    funnel: { kinds: EVERY_INVALID_KIND },
-    'radar-line': { kinds: EVERY_INVALID_KIND },
-    pyramid: { kinds: ['undefined', 'NaN', 'string'], blank: true },
+type NaNGeometry = { nanNodes: string[]; finiteNodes: string[] } | { blank: true };
+
+/** Intended: the kinds of kept value that leave NaN in the series' geometry, where it draws a gap. */
+const NAN_GEOMETRY: Record<string, { kinds: InvalidKind[]; geometry: NaNGeometry }> = {
+    // Each band joins two stages, and the invalid stage is the middle one of three, so both bands touch it.
+    'cone-funnel': {
+        kinds: EVERY_INVALID_KIND,
+        geometry: {
+            nanNodes: ['series[0]/line[Sign-ups]', 'series[0]/path[]', 'series[0]/path[#2]'],
+            finiteNodes: ['series[0]/line[Visits]', 'series[0]/line[Paid]'],
+        },
+    },
+    // The two paths are the connectors either side of the invalid stage.
+    funnel: {
+        kinds: EVERY_INVALID_KIND,
+        geometry: {
+            nanNodes: ['series[0]/rect[Sign-ups]', 'series[0]/path[]', 'series[0]/path[#2]'],
+            finiteNodes: ['series[0]/rect[Visits]', 'series[0]/rect[Paid]'],
+        },
+    },
+    'radar-line': {
+        kinds: EVERY_INVALID_KIND,
+        geometry: {
+            nanNodes: ['series[0]/marker[Q2]'],
+            finiteNodes: ['series[0]/marker[Q1]', 'series[0]/marker[Q3]'],
+        },
+    },
+    pyramid: { kinds: ['undefined', 'NaN', 'string'], geometry: { blank: true } },
 };
 
 const defectsFor = ({ seriesType }: SeriesConformanceFixture, row?: string) =>
@@ -457,7 +500,7 @@ const C14_INVALID_DATUMS: FreshConformanceCase<C14Row> = {
         const keepsInvalid = kind != null && KEEPS_INVALID_VALUES.has(fixture.seriesType);
         const warnings = takeWarningMessages();
         expectC14Warnings(warnings, id, warningIds, skipped);
-        if (keepsInvalid && !skipped.has('other warnings')) {
+        if (keepsInvalid && !MAY_WARN_FOR_KEPT_VALUE[fixture.seriesType]?.includes(kind)) {
             expect(warnings, 'warnings for a value kept as intended').toEqual([]);
         }
 
@@ -478,7 +521,7 @@ const C14_INVALID_DATUMS: FreshConformanceCase<C14Row> = {
             if (!skipped.has('dropped')) expect(droppedValidDatums(chart, options), 'valid datums dropped').toEqual([]);
         }
         const nanGeometry = NAN_GEOMETRY[fixture.seriesType];
-        if (kind != null && nanGeometry?.kinds.includes(kind)) expectNaNGeometry(chart, nanGeometry.blank ?? false);
+        if (kind != null && nanGeometry?.kinds.includes(kind)) expectNaNGeometry(chart, nanGeometry.geometry);
         else if (!skipped.has('finite')) expectNoNonFiniteGeometry(chart);
 
         await chart.update(prepareTestOptions({ ...(options as AgChartOptions) }));
