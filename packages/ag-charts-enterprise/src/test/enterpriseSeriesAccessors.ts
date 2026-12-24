@@ -9,7 +9,17 @@ import {
     getSeriesOptions,
     getSeriesSelectionNodes,
 } from 'ag-charts-community-test';
-import { BBox, ChartAxisDirection, Group, type Node, Selection, Shape, Text, type Vertex } from 'ag-charts-core';
+import {
+    BBox,
+    ChartAxisDirection,
+    type ExtremesAggregationFilter,
+    Group,
+    type Node,
+    Selection,
+    Shape,
+    Text,
+    type Vertex,
+} from 'ag-charts-core';
 import { Caster, classCast } from 'ag-charts-test';
 
 import { FlowProportionDatumType } from '../series/flow-proportion/flowDatumIndex';
@@ -23,7 +33,6 @@ import type { MapMarkerNodeDatum } from '../series/map-marker/mapMarkerSeries';
 import { NetworkLayout } from '../series/network/networkLayout';
 import type { NetworkLinkNode } from '../series/network/networkLinkNode';
 import { AbstractNetworkSeries } from '../series/network/networkSeries';
-import type { OhlcSeriesDataAggregationFilter } from '../series/ohlc/ohlcAggregation';
 import { OrganizationGraph } from '../series/organization/organizationGraph';
 import type { OrganizationNode } from '../series/organization/organizationNode';
 import { OrganizationSeries } from '../series/organization/organizationSeries';
@@ -502,13 +511,13 @@ export function getNavigatorMiniChartSeriesTypes(chartOrProxy: ChartOrProxy<any>
 export function getHlcAggregationFilter(
     chartOrProxy: ChartOrProxy<any>,
     index = 0
-): OhlcSeriesDataAggregationFilter | undefined {
+): ExtremesAggregationFilter | undefined {
     const series = getSeriesInstance(chartOrProxy, HlcSeries, index);
     const manager = new Caster(series)
         .accessProperty('aggregationManager')
         .cast(_ModuleSupport.AggregationManager).value;
     const xAxis = defined(series.axes[ChartAxisDirection.X]);
-    return manager.getFilterForRange(xAxis.scale.range[1]) as OhlcSeriesDataAggregationFilter | undefined;
+    return manager.getFilterForRange(xAxis.scale.range[1]) as ExtremesAggregationFilter | undefined;
 }
 
 /** The nodes the HLC series highlights together for `highlightedItem` (high, low and close), or `undefined`. */
