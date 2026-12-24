@@ -18,9 +18,9 @@ name: Mirror Demo Seeds
 #   push and the next archive deploy: the links resolve only once the archive is deployed.
 # - `release-X.Y.Z` tags: the tagged commit's seeds, which pin X.Y.Z (`pinSource` `release`) and so
 #   are exported as they are, installing X.Y.Z from npm. The tag is on a commit on top of the
-#   mirror's `bX.Y.Z` (the export names its ref, so it never equals the branch's own); it never
-#   moves the branch itself, and a mirror tag that already holds different content fails the run rather than
-#   being moved.
+#   mirror's `bX.Y.Z` (the export names its ref, so it never equals the branch's own), and the
+#   branch is fast-forwarded to it in the same push; a mirror tag that already holds different
+#   content fails the run rather than being moved.
 # - `latest`, the mirror's default branch: moves only on a release, to the tagged seeds (and only
 #   when no newer release is already tagged there, checked again on every push attempt, so two tag
 #   runs in flight cannot leave it on the older, and once npm serves the release's packages), so it
@@ -263,27 +263,35 @@ jobs:
                       exit 0
                   fi
 
-                  # A tag run pushes the tag, and moves the mirror's default branch (below); it never
-                  # moves the release branch, which may already carry fixes made after the release
-                  # that re-running an older tag must not undo. The tag lands on the branch head if
-                  # that happens to hold the tagged content, and on a commit on top of it otherwise. The
-                  # tagged seeds pin the release, so the export is the same whether or not the
-                  # branch's own push has synced them yet.
-                  git fetch --quiet --prune --tags origin
-                  build "$MIRROR_BRANCH"
-                  head=$(git rev-parse HEAD)
-                  existing=$(git ls-remote origin "refs/tags/${MIRROR_TAG}" | cut -f1)
-                  if [ -n "$existing" ]; then
-                      if [ "$(git rev-parse "${existing}^{tree}")" != "$(git rev-parse "HEAD^{tree}")" ]; then
-                          echo "::error::${MIRROR_REPOSITORY} tag ${MIRROR_TAG} (${existing}) holds different content from ${SOURCE}; tags are never moved"
+                  # The tag and the release branch, fast-forwarded to the tagged commit, go in one atomic
+                  # push so that commit is on a branch (GitHub flags one that is not). The tagged seeds
+                  # pin the release, so the export is the same whether or not the branch has synced them.
+                  for attempt in 1 2 3; do
+                      git fetch --quiet --prune --tags origin
+                      build "$MIRROR_BRANCH"
+                      existing=$(git ls-remote origin "refs/tags/${MIRROR_TAG}" | cut -f1)
+                      if [ -n "$existing" ]; then
+                          if [ "$(git rev-parse "${existing}^{tree}")" != "$(git rev-parse "HEAD^{tree}")" ]; then
+                              echo "::error::${MIRROR_REPOSITORY} tag ${MIRROR_TAG} (${existing}) holds different content from ${SOURCE}; tags are never moved"
+                              exit 1
+                          fi
+                          echo "Tag ${MIRROR_TAG} already holds ${SOURCE}."
+                          break
+                      fi
+                      git tag "$MIRROR_TAG" HEAD
+                      if git push --quiet --atomic origin "HEAD:refs/heads/${MIRROR_BRANCH}" "refs/tags/${MIRROR_TAG}"; then
+                          echo "Tagged ${MIRROR_REPOSITORY} $(git rev-parse HEAD) as ${MIRROR_TAG}, the head of ${MIRROR_BRANCH}, from ${SOURCE}." >> "$GITHUB_STEP_SUMMARY"
+                          break
+                      fi
+                      # Dropped so the next fetch can bring in a tag another run pushed meanwhile.
+                      git tag --delete "$MIRROR_TAG" > /dev/null
+                      if [ "$attempt" = 3 ]; then
+                          echo "::error::Could not push ${MIRROR_TAG} and ${MIRROR_BRANCH} to ${MIRROR_REPOSITORY} after 3 attempts"
                           exit 1
                       fi
-                      echo "Tag ${MIRROR_TAG} already holds ${SOURCE}."
-                  else
-                      git tag "$MIRROR_TAG" "$head"
-                      git push --quiet origin "refs/tags/${MIRROR_TAG}"
-                      echo "Tagged ${MIRROR_REPOSITORY} ${head} as ${MIRROR_TAG} from ${SOURCE}." >> "$GITHUB_STEP_SUMMARY"
-                  fi
+                      echo "Push rejected; rebuilding on the mirror's new head (attempt ${attempt})."
+                      sleep $((attempt * 5))
+                  done
 
                   # The packages the tagged seeds install must be on npm before the default branch
                   # moves to them: this run starts with the tag, which prod-release.yml publishes from
