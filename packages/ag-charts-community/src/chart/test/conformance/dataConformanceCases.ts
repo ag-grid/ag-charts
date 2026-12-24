@@ -1,7 +1,4 @@
-/**
- * Conformance cases C14 to C16: invalid datums, animation end states and bigint data. F-<n> ids in the known defects
- * are findings listed in AG-19872 (https://ag-grid.atlassian.net/browse/AG-19872), awaiting Product review.
- */
+/** Conformance cases C14 to C16: invalid datums, animation end states and bigint data. */
 import { expect } from 'vitest';
 
 import { isFiniteNumericValue } from 'ag-charts-core';
@@ -112,7 +109,13 @@ function numericKeysByOption(options: SeriesConformanceFixtureOptions): Map<stri
 
 function expectNoNonFiniteGeometry(chart: AgChartInstance) {
     const nonFinite: string[] = [];
-    for (const [node, props] of createSceneGeometrySampler(chart, { includeChrome: true })()) {
+    const sampleGeometry = createSceneGeometrySampler(chart, {
+        includeChrome: true,
+        onSvgPath: (node, svgPath) => {
+            if (/NaN|Infinity/.test(svgPath)) nonFinite.push(`${node}.svgPath=${svgPath.slice(0, 80)}`);
+        },
+    });
+    for (const [node, props] of sampleGeometry()) {
         for (const prop of Object.keys(props)) {
             const value = props[prop];
             // A `top@<i>` station has no crossing where a series draws a gap, which is how it drops a datum.
@@ -148,12 +151,12 @@ function seriesWithData(options: SeriesConformanceFixtureOptions) {
     });
 }
 
-/** `key=value` for each invalid value in a required key of a datum that a node was built from. */
-function keptInvalidValues(chart: AgChartInstance, fixture: SeriesConformanceFixture): string[] {
+/** `key=value` for each invalid value in a required key of the datums that `datumsOf` gives for each series. */
+function invalidValues(fixture: SeriesConformanceFixture, datumsOf: (index: number) => Datum[]): string[] {
     const [original] = datasetsOf(fixture.options)[0] ?? [];
     return seriesWithData(fixture.options).flatMap(({ index, keys }) => {
         const required = keys.filter(({ option }) => !mayKeepDatum(option)).map(({ key }) => key);
-        return nodeDatums(chart, index).flatMap((datum) =>
+        return datumsOf(index).flatMap((datum) =>
             required
                 .filter((key) => !isUsable(original, key, datum[key]))
                 .map((key) => `series ${index} ${key}=${String(datum[key])}`)
@@ -182,7 +185,7 @@ const hasDatasets = (fixture: SeriesConformanceFixture) => datasetsOf(fixture.op
 type C14Check = 'must warn' | 'other warnings' | 'warning id' | 'nodes' | 'kept' | 'finite' | 'dropped' | 'pixels';
 
 interface KnownDefect {
-    /** The JIRA key, or the finding id under review, whose fix removes the entry. */
+    /** The JIRA key whose fix removes the entry, or `untracked`. */
     reference: string;
     defect: string;
     seriesTypes: string[];
@@ -204,44 +207,25 @@ const KNOWN_DEFECTS: KnownDefect[] = [
         skipC15Update: true,
     },
     {
-        reference: 'AG-19818',
-        defect: 'a datum with any invalid value is kept',
-        seriesTypes: [
-            'cone-funnel',
-            'funnel',
-            'nightingale',
-            'radar-area',
-            'radar-line',
-            'radial-bar',
-            'radial-column',
-        ],
-        checks: ['kept'],
-    },
-    {
-        reference: 'AG-19818',
-        defect: 'a kept invalid datum is drawn with NaN geometry',
+        reference: 'untracked',
+        defect: 'a datum kept with an invalid value has NaN coordinates; AG-19818 accepts the gap but does not cover them',
         seriesTypes: ['cone-funnel', 'funnel', 'radar-line'],
+        rows: ['valueKey', 'radiusKey'],
         checks: ['finite'],
     },
     {
-        reference: 'F-17',
+        reference: 'AG-19917',
         defect: 'a datum with any invalid value is kept',
         seriesTypes: ['pyramid'],
+        rows: ['valueKey'],
         checks: ['kept'],
     },
     {
-        reference: 'F-17',
+        reference: 'AG-19917',
         defect: 'a datum with an undefined, NaN or string value gets a label at a NaN position',
         seriesTypes: ['pyramid'],
         values: ['undefined', 'NaN', 'string'],
         checks: ['finite'],
-    },
-    {
-        reference: 'F-16',
-        defect: 'a datum with a null y is kept and drawn with NaN geometry',
-        seriesTypes: ['waterfall'],
-        values: ['null'],
-        checks: ['kept', 'finite'],
     },
     {
         reference: 'AG-19819',
@@ -266,55 +250,63 @@ const KNOWN_DEFECTS: KnownDefect[] = [
     },
     {
         reference: 'AG-19821',
-        defect: 'a datum with an undefined, NaN or string y is kept',
+        defect: 'a datum with any invalid y is kept',
         seriesTypes: ['waterfall'],
-        values: ['undefined', 'NaN', 'string'],
+        rows: ['yKey'],
         checks: ['kept'],
     },
     {
-        reference: 'F-6',
+        reference: 'AG-19821',
+        defect: 'the connector of a datum with any invalid y has NaN coordinates',
+        seriesTypes: ['waterfall'],
+        rows: ['yKey'],
+        checks: ['finite'],
+    },
+    {
+        reference: 'AG-19914',
         defect: 'an invalid link value puts NaN angles or heights on every node',
         seriesTypes: ['chord', 'sankey'],
         checks: ['finite'],
     },
     {
-        reference: 'F-6',
+        reference: 'AG-19914',
         defect: 'a NaN or string link value is dropped with no warning',
         seriesTypes: ['chord', 'sankey'],
         values: ['NaN', 'string'],
         checks: ['must warn'],
     },
     {
-        reference: 'F-7',
-        defect: 'an invalid colour value is drawn with no warning',
+        reference: 'untracked',
+        defect: 'a string colour value logs no warning; AG-19915 lists only null, undefined and NaN',
         seriesTypes: ['heatmap', 'map-shape'],
         rows: ['colorKey'],
+        values: ['string'],
         checks: ['must warn'],
     },
     {
-        reference: 'F-7',
-        defect: 'a null, undefined or NaN colour value is drawn with no warning',
-        seriesTypes: ['sunburst', 'treemap'],
+        reference: 'AG-19915',
+        defect: 'a null, undefined or NaN colour value logs no warning',
+        seriesTypes: ['heatmap', 'map-shape', 'sunburst', 'treemap'],
         rows: ['colorKey'],
         values: ['null', 'undefined', 'NaN'],
         checks: ['must warn'],
     },
     {
-        reference: 'F-26',
-        defect: 'an invalid size value is accepted with no warning, the same shape as F-7 for colour',
+        reference: 'AG-19916',
+        defect: 'an invalid size value is accepted with no warning',
         seriesTypes: ['sunburst', 'treemap'],
         rows: ['sizeKey'],
         checks: ['must warn'],
     },
     {
-        reference: 'F-23',
+        reference: 'AG-19918',
         defect: 'a datum dropped for a missing category still widens the value axis',
         seriesTypes: ['box-plot', 'radar-area', 'radar-line', 'range-area', 'range-bar'],
         rows: ['position key'],
         checks: ['pixels'],
     },
     {
-        reference: 'F-24',
+        reference: 'AG-19919',
         defect: 'a datum dropped for a missing category still adds to the running total',
         seriesTypes: ['waterfall'],
         rows: ['position key'],
@@ -324,6 +316,17 @@ const KNOWN_DEFECTS: KnownDefect[] = [
 
 // Fills follow each datum's index in the data, so the datums left keep their colours, unlike data without the dropped one.
 const FILLS_BY_DATUM_INDEX = new Set(['donut', 'pie', 'pyramid']);
+
+// Intended: these keep a datum with an invalid value and, like bar, line and area, log no warning for it.
+const KEEPS_INVALID_VALUES = new Set([
+    'cone-funnel',
+    'funnel',
+    'nightingale',
+    'radar-area',
+    'radar-line',
+    'radial-bar',
+    'radial-column',
+]);
 
 const defectsFor = ({ seriesType }: SeriesConformanceFixture, row?: string) =>
     KNOWN_DEFECTS.filter(
@@ -394,7 +397,7 @@ interface C14Row {
 }
 
 const C14_INVALID_DATUMS: FreshConformanceCase<C14Row> = {
-    name: 'C14 null, undefined and invalid datums warn once and are dropped',
+    name: 'C14 null, undefined and invalid datums warn once and are dropped, or are kept as intended',
     // Without a numeric value or position key (organization, map-line-background) no datum can be made invalid.
     applies: (fixture) =>
         hasDatasets(fixture) && (numericKeysByOption(fixture.options).size > 0 || positionKey(fixture) != null),
@@ -438,7 +441,10 @@ const C14_INVALID_DATUMS: FreshConformanceCase<C14Row> = {
                 .flatMap((defect) => defect.checks ?? [])
         );
         const chart = await create(options);
-        expectC14Warnings(takeWarningMessages(), id, warningIds, skipped);
+        const keepsInvalid = kind != null && KEEPS_INVALID_VALUES.has(fixture.seriesType);
+        const warnings = takeWarningMessages();
+        expectC14Warnings(warnings, id, warningIds, skipped);
+        if (keepsInvalid) expect(warnings, 'warnings for a value kept as intended').toEqual([]);
 
         if (WITHOUT_DATUM_NODE_DATA.has(fixture.seriesType)) {
             await expectSeriesNodesBetween(chart, fixture, valid, mayKeepDatum(id), create);
@@ -448,7 +454,12 @@ const C14_INVALID_DATUMS: FreshConformanceCase<C14Row> = {
                 0
             );
             if (!skipped.has('nodes')) expect(nodes, 'node datums').toBeGreaterThan(0);
-            if (!skipped.has('kept')) expect(keptInvalidValues(chart, fixture), 'datums kept with').toEqual([]);
+            if (!skipped.has('kept')) {
+                const kept = invalidValues(fixture, (index) => nodeDatums(chart, index));
+                const given = invalidValues(fixture, (index) => seriesWithData(options)[index].data);
+                if (keepsInvalid) expect(given, 'invalid values given').not.toEqual([]);
+                expect(kept, 'datums kept with').toEqual(keepsInvalid ? given : []);
+            }
             if (!skipped.has('dropped')) expect(droppedValidDatums(chart, options), 'valid datums dropped').toEqual([]);
         }
         if (!skipped.has('finite')) expectNoNonFiniteGeometry(chart);
