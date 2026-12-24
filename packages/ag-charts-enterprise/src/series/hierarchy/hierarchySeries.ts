@@ -24,6 +24,7 @@ import {
     configureColorScale,
     datumKeyReader,
     glowToShadow,
+    isConvertibleToNumber,
     isFiniteNumericValue,
     isNumericValue,
     mergeDefaults,
@@ -306,6 +307,8 @@ export abstract class HierarchySeries<
                 colorValue = toNumber(colorValue);
                 minColor = Math.min(minColor, colorValue);
                 maxColor = Math.max(maxColor, colorValue);
+            } else if (colorValue !== undefined) {
+                this.warnIfNotConvertible('colorValue', colorValue);
             }
 
             ++datumIndex;
@@ -354,6 +357,11 @@ export abstract class HierarchySeries<
         this.rootNode = rootNode;
         this.maxDepth = maxDepth;
         this.colorDomain = colorDomain;
+    }
+
+    /** Whether `value`, read from `key`, is a colour already warned about, which formatters must not receive. */
+    protected isInvalidColor(key: string, value: unknown) {
+        return key === this.options.colorKey && value !== undefined && !isConvertibleToNumber(value);
     }
 
     protected abstract updateSelections(): void;

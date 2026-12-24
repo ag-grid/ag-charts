@@ -11,7 +11,7 @@ export function toNumber(value: AgNumericValue): number {
     if (typeof value === 'number') return value;
 
     const n = Number(value);
-    if (!Number.isFinite(n)) {
+    if (typeof value === 'bigint' && !Number.isFinite(n)) {
         ambientLog.warnOnce(`the value ${value} exceeds the representable Number range and cannot be rendered.`);
     }
     return n;
@@ -23,6 +23,11 @@ export function toNumber(value: AgNumericValue): number {
  */
 export function narrowToNumber(value: unknown): number {
     return typeof value === 'bigint' ? toNumber(value) : Number(value);
+}
+
+/** Whether `value` converts to a number. `null`, `NaN` and any bigint count, as they need no invalid value warning here. */
+export function isConvertibleToNumber(value: unknown): boolean {
+    return value === null || typeof value === 'number' || typeof value === 'bigint' || Number.isFinite(Number(value));
 }
 
 /** Like {@link toNumber} but passes `null`/`undefined` through and stays silent on out-of-range magnitudes. */

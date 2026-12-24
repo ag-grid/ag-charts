@@ -1,14 +1,34 @@
-import { _ModuleSupport } from 'ag-charts-community';
-import { BIG } from 'ag-charts-community-test';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import {
+    type AgChartOptions,
+    type AgStandaloneChartOptions,
+    type AgSunburstSeriesOptions,
+    type AgTreemapSeriesOptions,
+    _ModuleSupport,
+} from 'ag-charts-community';
+import {
+    BIG,
+    type ChartOrProxy,
+    expectWarningsCalls,
+    getSeriesAt,
+    getSeriesSelectionNodes,
+    setupMockCanvas,
+    setupMockConsole,
+    withUndocumentedChartOptions,
+} from 'ag-charts-community-test';
 import {
     EventEmitter,
     Group,
     type NormalisedHierarchySeriesKeys,
     type NormalisedSeriesOptions,
     Selection,
+    Text,
 } from 'ag-charts-core';
 import { testLogger } from 'ag-charts-test';
 
+import { destroyChart } from '../../test/enterpriseSeriesAccessors';
+import { createEnterpriseChart } from '../../test/utils';
 import { HierarchyNode, HierarchySeries } from './hierarchySeries';
 
 const { DataSet } = _ModuleSupport;
@@ -196,5 +216,99 @@ describe('HierarchySeries', () => {
             index += 1;
         });
         expect(index).toBe(12 + 1);
+    });
+});
+
+describe.each(['treemap', 'sunburst'] as const)('%s invalid colour values (AG-19820)', (type) => {
+    setupMockConsole();
+    setupMockCanvas();
+
+    let chart: ChartOrProxy<any>;
+    afterEach(() => {
+        chart = destroyChart(chart);
+    });
+
+    type SeriesKeys = Pick<AgTreemapSeriesOptions, 'labelKey' | 'secondaryLabelKey' | 'colorScale'>;
+    type LabelFormatter = (params: { value: any }) => string;
+
+    const chartOptions = (
+        change: unknown,
+        { formatter, ...keys }: SeriesKeys & { formatter?: LabelFormatter } = {}
+    ): AgStandaloneChartOptions => {
+        const shared = { labelKey: 'name', colorKey: 'change', ...keys };
+        const label = { formatter };
+        const series: AgTreemapSeriesOptions | AgSunburstSeriesOptions =
+            type === 'treemap'
+                ? { type, ...shared, tile: { label, secondaryLabel: label } }
+                : { type, ...shared, label, secondaryLabel: label };
+        return {
+            data: [
+                { name: 'A', note: 'text', change },
+                { name: 'B', note: 'text', change: 5 },
+                { name: 'C', note: 'text', change: 10 },
+            ],
+            series: [series],
+        };
+    };
+
+    const invalidWarning = () => [
+        `AG Charts - invalid value of type [string] for [${getSeriesAt(chart).id} / colorValue] ignored:`,
+        '[invalid]',
+    ];
+    const drawnTexts = () =>
+        getSeriesSelectionNodes<Group>(chart, 'labelSelection')
+            .flatMap((group) => Selection.selectByClass(group, Text))
+            .filter((text) => text.visible)
+            .map((text) => text.text);
+
+    it.each(['labelKey', 'secondaryLabelKey'])('warns once and keeps the value from the %s formatter', async (key) => {
+        const formatter = vi.fn(({ value }) => (typeof value === 'number' ? value.toFixed(1) : `${value}!`));
+        chart = await createEnterpriseChart(chartOptions('invalid', { [key]: 'change', formatter }));
+
+        expectWarningsCalls().toEqual([invalidWarning()]);
+        expect(formatter).toHaveBeenCalledWith(expect.objectContaining({ value: 5 }));
+        expect(formatter).not.toHaveBeenCalledWith(expect.objectContaining({ value: 'invalid' }));
+        expect(drawnTexts()).toContain('invalid');
+    });
+
+    it('shows the raw value in the tooltip, not a formatted value or a colour bin', async () => {
+        const formatter = vi.fn(() => undefined);
+        const fills = [
+            { color: 'red', name: 'Low' },
+            { color: 'blue', name: 'High' },
+        ];
+        chart = await createEnterpriseChart({
+            ...chartOptions('invalid', { colorScale: { mode: 'discrete', fills } }),
+            formatter,
+        });
+        expectWarningsCalls().toEqual([invalidWarning()]);
+
+        const tooltip = (datumIndex: number) => getSeriesAt(chart).getTooltipContent(datumIndex, undefined);
+        expect(tooltip(0)).toMatchObject({ data: [{ value: 'invalid' }] });
+        expect(tooltip(2)).toMatchObject({ data: [{ value: 'High' }] });
+
+        const tooltipColor = { source: 'tooltip', property: 'color' };
+        expect(formatter).toHaveBeenCalledWith(expect.objectContaining({ ...tooltipColor, value: 10 }));
+        expect(formatter).not.toHaveBeenCalledWith(expect.objectContaining({ ...tooltipColor, value: 'invalid' }));
+    });
+
+    it('still formats text under a key that is not the colour key', async () => {
+        const formatter = vi.fn(({ value }) => `${value}!`);
+        chart = await createEnterpriseChart(chartOptions(1, { secondaryLabelKey: 'note', formatter }));
+        expect(formatter).toHaveBeenCalledWith(expect.objectContaining({ value: 'text' }));
+    });
+
+    it('warns once for a parent with an invalid colour', async () => {
+        const data = [{ name: 'Parent', change: 'invalid', children: [{ name: 'A', change: 5 }] }];
+        chart = await createEnterpriseChart({ ...chartOptions(1), data });
+        expectWarningsCalls().toEqual([invalidWarning()]);
+    });
+
+    it.each<[string, AgChartOptions]>([
+        ['a numeric string', chartOptions('5')],
+        ['an integrated chart', withUndocumentedChartOptions(chartOptions('invalid'), { mode: 'integrated' })],
+    ])('logs nothing for %s', async (_name, options) => {
+        chart = await createEnterpriseChart(options);
+        expectWarningsCalls().toEqual([]);
     });
 });
