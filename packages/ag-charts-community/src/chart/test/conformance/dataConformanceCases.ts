@@ -355,7 +355,8 @@ type NaNGeometry = { nanNodes: string[]; finiteNodes: string[] } | { blank: true
 
 /** Intended: the kinds of kept value that leave NaN in the series' geometry, where it draws a gap. */
 const NAN_GEOMETRY: Record<string, { kinds: InvalidKind[]; geometry: NaNGeometry }> = {
-    // Each band joins two stages, and the invalid stage is the middle one of three, so both bands touch it.
+    // Both bands touch the invalid middle stage, so `finiteNodes` has only the divider lines. They have no stroke width,
+    // so this checks that they are present, not that a valid stage is visible.
     'cone-funnel': {
         kinds: EVERY_INVALID_KIND,
         geometry: {
