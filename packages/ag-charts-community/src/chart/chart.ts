@@ -849,8 +849,7 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
     private updateRequestors: Record<string, ChartUpdateType> = {};
 
     private readonly performUpdateTrigger = debouncedCallback(({ count }) => {
-        // A pass still queued when its update aborted would run with no deadline.
-        if (this.destroyed || this.isAborted) return;
+        if (this.destroyed) return;
         this.updateMutex.acquire(this.tryPerformUpdate.bind(this, count)).catch((e) => this.ctx.logger.error(e));
     });
     public update(type = ChartUpdateType.FULL, opts?: UpdateOpts) {
@@ -941,6 +940,9 @@ export class Chart implements ModuleInstance, ChartService, ChartTypeHost {
     }
 
     private async tryPerformUpdate(count: number) {
+        // A redo pass already queued when its update aborted would report that update as complete.
+        if (this.isAborted) return;
+
         // Datum callbacks re-run only when node data regenerates with a cleared callback cache.
         const reEvaluatesCallbacks =
             this.clearCallbackCacheOnUpdate && this.performUpdateType <= ChartUpdateType.PROCESS_DATA;

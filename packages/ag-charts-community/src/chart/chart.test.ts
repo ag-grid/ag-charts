@@ -2596,19 +2596,36 @@ describe('render deadline', () => {
         }
     });
 
-    it('gives the redo passes of an update no more time', async () => {
-        const deadlineMs = 500;
-        const itemStyler = vi.fn(() => {
-            busyWait(deadlineMs / 5);
-            deproxy(proxy).update(ChartUpdateType.FULL);
+    it('gives the redo passes of an update no more time, and does not count them against the next one', async () => {
+        const deadlineMs = 600;
+        const maxRedoPasses = 3;
+        let passes = 0;
+        let isTimingOut = true;
+        const itemStyler = () => {
+            passes++;
+            if (isTimingOut) busyWait(deadlineMs / 2.5);
+            if (isTimingOut || passes <= maxRedoPasses) deproxy(proxy).update(ChartUpdateType.FULL);
             return undefined;
-        });
+        };
         const options = chartOptions(undefined, { itemStyler });
         options.data = options.data!.slice(0, 1);
         const proxy = createWith(options, deadlineMs);
+        const onComplete = vi.fn();
+        deproxy(proxy).ctx.eventsHub.on('update:settled', ({ wasShortcut }) => {
+            if (!wasShortcut) onComplete();
+        });
 
         await expect(proxy.waitForUpdate()).rejects.toThrow('Render deadline exceeded');
-        expect(itemStyler.mock.calls.length).toBeGreaterThan(1);
+        await waitForUpdateQueueDrain(proxy);
+        expect(passes).toBeGreaterThan(1);
+        expect(onComplete).not.toHaveBeenCalled();
+        expect(options.container!.querySelector('[data-update-pending="false"]')).not.toBeNull();
+
+        // One redo pass more would log a warning, which fails the test.
+        isTimingOut = false;
+        passes = 0;
+        await proxy.update({ ...options, title: { text: 'Next' } });
+        expect(passes).toBe(maxRedoPasses + 1);
     });
 
     describe('given to an update', () => {
@@ -2640,9 +2657,7 @@ describe('render deadline', () => {
                 container,
             };
 
-            await expect(proxy.update(withDeadline(pie, deadlineMs))).rejects.toThrow(
-                'Render deadline exceeded'
-            );
+            await expect(proxy.update(withDeadline(pie, deadlineMs))).rejects.toThrow('Render deadline exceeded');
             expect(itemStyler).toHaveBeenCalled();
         });
     });
