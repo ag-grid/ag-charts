@@ -342,10 +342,7 @@ const KEEPS_INVALID_VALUES = new Set([
     'radial-column',
 ]);
 
-/**
- * Kept values that may still warn, as long as the warning is about an invalid value. Pyramid is to warn that it ignored
- * these once AG-19820 is fixed.
- */
+/** Kept values that may still warn, as long as the warning is about an invalid value. */
 const MAY_WARN_FOR_KEPT_VALUE: Record<string, InvalidKind[]> = { pyramid: ['undefined', 'string'] };
 
 const EVERY_INVALID_KIND = Object.keys(INVALID_VALUES) as InvalidKind[];
