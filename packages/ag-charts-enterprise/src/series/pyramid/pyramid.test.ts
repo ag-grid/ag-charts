@@ -701,7 +701,7 @@ describe('PyramidSeries', () => {
             series: [{ type: 'pyramid', stageKey: 'group', valueKey: 'value', label }],
         });
 
-        const invalidWarning = (value: unknown) => [
+        const invalidWarning = (value: string | undefined) => [
             `AG Charts - invalid value of type [${typeof value}] for [${getSeriesAt(chart).id} / yValue] ignored:`,
             `[${value}]`,
         ];
