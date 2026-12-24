@@ -395,8 +395,8 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
     private statesPending = false;
     private readonly overwrittenPaths: Array<Array<string>> = [];
     private readonly overwrittenValues: unknown[] = [];
-    // The vertices a partial has resolved into the resolved options, which it need not resolve again.
-    private readonly partialResolved = new Set<Vertex<unknown>>();
+    // The vertices a partial has resolved into the resolved options, each with how many edges it had grafted by the end.
+    private readonly partialResolved = new Map<Vertex<unknown>, number>();
     private partialPath: Array<string> | undefined;
 
     // Records the already resolved root ancestors, i.e. vertices with a path of a single segment
@@ -914,7 +914,8 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
     resolvePartialTarget(path: Array<string>) {
         const { partialPath } = this;
         if (partialPath == null || path.length <= partialPath.length || !startsWithPath(path, partialPath)) return;
-        const vertex = this.findVertexAtPath(path);
+        // OPTIMIZATION: walked from the root, as the path cache is empty for each partial and never holds a missing option.
+        const vertex = this.findVertexAlongEdge(this.root!, path, PATH_EDGE);
         if (vertex == null || this.partialResolved.has(vertex)) return;
         this.resolveVertex(vertex);
     }
@@ -1502,10 +1503,12 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
             }
         }
 
-        if (this.userPartialOptions != null && object === this.resolved) this.partialResolved.add(vertex);
+        const intoPartial = this.userPartialOptions != null && object === this.resolved;
+        if (intoPartial) this.partialResolved.set(vertex, -1);
         this.resolveVertexInEdgePriority(vertex, object, pathArray, prune);
         this.resolveVertexAutoEnable(vertex, object, pathArray);
         this.resolveVertexChildren(vertex, object, prune);
+        if (intoPartial) this.partialResolved.set(vertex, this.rollbackEdgesFrom.length);
     }
 
     private resolveVertexInEdgePriority(
@@ -1544,8 +1547,11 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
                 this.resolved = value;
             } else {
                 if (object === this.resolved && this.userPartialOptions != null) {
-                    this.overwrittenPaths.push(pathArray);
-                    this.overwrittenValues.push(getPathSafe(object, pathArray));
+                    const previous = getPathSafe(object, pathArray);
+                    if (previous !== value) {
+                        this.overwrittenPaths.push(pathArray);
+                        this.overwrittenValues.push(previous);
+                    }
                 }
                 setPathSafe(object, pathArray, value);
                 // A partial's values style one item rather than set an option, so partials keep the full provenance.
@@ -1696,6 +1702,8 @@ export class OptionsGraph extends Graph<unknown, string> implements OptionsGraph
         if (!dependencies) return;
 
         for (const dependency of dependencies) {
+            // OPTIMIZATION: an item's partial reads the same options many times, which only a graft since could change.
+            if (this.partialResolved.get(dependency) === this.rollbackEdgesFrom.length) continue;
             this.resolveVertex(dependency);
         }
     }
