@@ -3,6 +3,7 @@ import { type Mock, afterEach, describe, expect, it } from 'vitest';
 import { type AgChartInstance, AgCharts } from 'ag-charts-community';
 import {
     contextMenuAction,
+    delay,
     expectNonBlank,
     getSeriesAt,
     getSeriesNodeData,
@@ -614,7 +615,11 @@ const FEATURE_CASES: KeyPathCase[] = [
         options: { data: categories, type: 'bar', xKey: 'x', yKey: 'y' },
         createOptions: { pool: false },
         keys: ['xKey', 'yKey'],
-        interact: hoverCentre,
+        interact: async (targets) => {
+            await hoverCentre(targets);
+            // A sparkline writes its tooltip to the DOM in a later timer, which chart stability does not wait for.
+            await delay(0);
+        },
         probe: () => document.querySelector('.ag-charts-tooltip')?.textContent,
     },
     {
