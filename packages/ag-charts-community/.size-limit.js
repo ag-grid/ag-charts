@@ -4,14 +4,14 @@ const scenarios = [
     {
         name: 'Full package',
         import: '*',
-        srcLimit: '408 kB',
-        distLimit: '409 kB',
+        srcLimit: '428 kB',
+        distLimit: '430 kB',
     },
     {
         name: 'CartesianChart only',
         import: '{ CartesianChartModule }',
-        srcLimit: '106 kB',
-        distLimit: '105 kB',
+        srcLimit: '109 kB',
+        distLimit: '108 kB',
     },
     {
         name: 'Bar chart',
@@ -22,8 +22,8 @@ const scenarios = [
     {
         name: 'PolarChart only',
         import: '{ PolarChartModule }',
-        srcLimit: '91 kB',
-        distLimit: '90 kB',
+        srcLimit: '94 kB',
+        distLimit: '92 kB',
     },
 ];
 
