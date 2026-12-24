@@ -132,6 +132,7 @@ export function withUndocumentedOptions<TSeries extends object>(
 /** Chart options the public option types leave out. */
 export interface UndocumentedChartOptions {
     overrideDevicePixelRatio?: number;
+    mode?: 'integrated';
 }
 
 /** The chart options with the undocumented ones added, as `withUndocumentedOptions` does for a series. */

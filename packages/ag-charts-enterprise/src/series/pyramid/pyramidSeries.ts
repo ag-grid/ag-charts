@@ -37,6 +37,7 @@ import {
     cycledValue,
     fontWithSize,
     isArray,
+    isConvertibleToNumber,
     measureLabelText,
     measureTextSegments,
     resolveLabelFit,
@@ -332,6 +333,7 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
             const yValue = yValues[datumIndex];
             const enabled = visible && (legendManager?.getItemEnabled({ seriesId, itemId: datumIndex }) ?? true);
 
+            this.warnIfNotConvertible('valueKey', yValue);
             yTotal += toNumber(yValue);
 
             if (stageLabelData == null) continue;
@@ -466,7 +468,7 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
             }
 
             const text = this.getLabelText<AgPyramidSeriesLabelFormatterParams>(
-                yValue,
+                isConvertibleToNumber(yValue) ? yValue : undefined,
                 datum,
                 valueKey,
                 'y',

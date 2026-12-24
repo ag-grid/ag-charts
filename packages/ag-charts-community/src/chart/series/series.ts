@@ -57,6 +57,7 @@ import {
     getPath,
     glowToShadow,
     hoverGlowPartKey,
+    isConvertibleToNumber,
     isGradientFill,
     isPatternFill,
     isSupportedMarkerShape,
@@ -100,6 +101,7 @@ import { ModuleMap } from '../../module/moduleMap';
 import type { SeriesGrouping } from '../../module/seriesGrouping';
 import type { ChartAxis } from '../chartAxis';
 import type { ChartMode } from '../chartMode';
+import { warnInvalidValue } from '../data/data-model/domain/processValueFactory';
 import type { DataController } from '../data/dataController';
 import type { DataModel, ProcessedData } from '../data/dataModel';
 import { DataSet } from '../data/dataSet';
@@ -785,6 +787,12 @@ export abstract class Series<
 
     protected get suppressFieldDotNotation(): boolean {
         return this.ctx.chartState.getValue('options')?.suppressFieldDotNotation ?? false;
+    }
+
+    /** Warns, as the data model does, about a value the series reads itself that does not convert to a number. */
+    protected warnIfNotConvertible(option: string, value: unknown) {
+        if (isConvertibleToNumber(value) || this.ctx.chartState.getValue('options', 'mode') === 'integrated') return;
+        warnInvalidValue(this.ctx.logger, this.id, option, value);
     }
 
     /** The tooltip name for a datum key that has no display name set. */

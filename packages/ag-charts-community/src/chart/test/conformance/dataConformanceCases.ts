@@ -247,20 +247,6 @@ const KNOWN_DEFECTS: KnownDefect[] = [
         checks: ['other warnings', 'warning id', 'nodes', 'dropped', 'pixels'],
     },
     {
-        reference: 'AG-19820',
-        defect: 'an invalid value warns as out of Number range and reaches the label formatter',
-        seriesTypes: ['pyramid'],
-        values: ['undefined', 'string'],
-        checks: ['other warnings'],
-    },
-    {
-        reference: 'AG-19820',
-        defect: 'an invalid value warns as out of Number range and reaches the label formatter',
-        seriesTypes: ['sunburst', 'treemap'],
-        values: ['string'],
-        checks: ['other warnings'],
-    },
-    {
         reference: 'AG-19821',
         defect: 'a datum with any invalid y is kept',
         seriesTypes: ['waterfall'],

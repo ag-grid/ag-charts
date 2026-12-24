@@ -6,6 +6,7 @@ import {
     clamp,
     countFractionDigits,
     inRange,
+    isConvertibleToNumber,
     isInteger,
     isNegative,
     isNumberEqual,
@@ -93,6 +94,11 @@ describe('Number Utilities', () => {
             // In-range bigints coerce (lossy but finite) without warning.
             expect(toNumber(42n)).toBe(42);
             expect(toNumber(-9_000_000_000_000_000_000n)).toBe(-9_000_000_000_000_000_000);
+
+            // Only a bigint can be out of range; other values that don't convert are not too large.
+            for (const invalid of [undefined, 'invalid', new Date(Number.NaN)]) {
+                expect(toNumber(invalid as any)).toBeNaN();
+            }
             expect(warnOnce).not.toHaveBeenCalled();
 
             // Bigints beyond Number.MAX_VALUE coerce to ±Infinity and warn once.
@@ -101,6 +107,15 @@ describe('Number Utilities', () => {
             expect(warnOnce).toHaveBeenCalled();
         } finally {
             warnOnce.mockRestore();
+        }
+    });
+
+    test('isConvertibleToNumber', () => {
+        for (const value of [5, Number.NaN, null, '5', new Date(0), 10n ** 400n]) {
+            expect(isConvertibleToNumber(value)).toBe(true);
+        }
+        for (const value of [undefined, 'invalid', {}, new Date(Number.NaN)]) {
+            expect(isConvertibleToNumber(value)).toBe(false);
         }
     });
 
