@@ -9,6 +9,7 @@ import {
     type NormalisedNavigatorOptions,
     type Path,
     clamp,
+    isRenderDeadlineExceededError,
 } from 'ag-charts-core';
 
 import { resolveBandTimeMapping } from '../zoom/bandTimeMapping';
@@ -188,7 +189,10 @@ export class Navigator extends AbstractModuleInstance {
         this.x = x;
         this.width = width;
 
-        this.miniChart?.layout(width, height).catch((e) => this.ctx.logger.error(e));
+        this.miniChart?.layout(width, height).catch((e) => {
+            // The chart's next stage check rejects the update.
+            if (!isRenderDeadlineExceededError(e)) this.ctx.logger.error(e);
+        });
     }
 
     private canDrag() {

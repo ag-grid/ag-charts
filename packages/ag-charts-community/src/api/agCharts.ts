@@ -7,6 +7,8 @@ import {
     type ModuleScope,
     ModuleType,
     Pool,
+    RENDER_DEADLINE,
+    type RenderDeadline,
     deepClone,
     deepFreeze,
     enterpriseRegistry,
@@ -94,6 +96,11 @@ function takeOptionsArgumentIssue<O>(options: O, methodName: string): { options:
     if (!isPlainObject(tagged) || !(OPTIONS_ARGUMENT_ISSUE in tagged)) return { options };
     const { [OPTIONS_ARGUMENT_ISSUE]: issue, ...rest } = tagged as Record<string | symbol, unknown>;
     return { options: rest as O, issue: issue as string };
+}
+
+/** Must be read before any `deepClone()`, which copies string keys only. */
+function getRenderDeadline(options: object | undefined) {
+    return (options as { [RENDER_DEADLINE]?: number } | undefined)?.[RENDER_DEADLINE];
 }
 
 // A chart is licensed by the modules it can use, and only definitions the community package marked
@@ -199,6 +206,7 @@ export abstract class AgCharts {
             'AgCharts.create()'
         );
         userOptions = validOptions;
+        const renderDeadline = getRenderDeadline(validOptions);
         const apiStartTime = Debug.check('scene:stats', 'scene:stats:verbose') ? performance.now() : undefined;
         return debug.group('AgCharts.create()', () => {
             // deepClone should clone EVERYTHING here, so we can detect mutations in development mode.
@@ -207,6 +215,7 @@ export abstract class AgCharts {
                 userOptions,
                 optionsMetadata,
                 optionsArgumentIssue: argumentIssue,
+                renderDeadline,
                 apiStartTime,
             });
             return chart as unknown as AgChartInstance<O>;
@@ -306,6 +315,7 @@ class AgChartsInternal {
                 userOptions: opts,
                 proxy: chart as AgChartInstanceProxy,
                 specialOverrides,
+                renderDeadline: getRenderDeadline(opts),
                 apiStartTime,
             });
         },
@@ -325,6 +335,8 @@ class AgChartsInternal {
         optionsMetadata?: ChartInternalOptionMetadata;
         /** Reported as an `error` validation issue once the chart exists - see `optionsArgumentIssue()`. */
         optionsArgumentIssue?: string;
+        /** The deadline of this create or update only. */
+        renderDeadline?: number;
         data?: DataServiceRestoredData;
         stripSymbols?: boolean;
         apiStartTime?: number;
@@ -339,6 +351,7 @@ class AgChartsInternal {
             deltaOptions,
             data,
             stripSymbols = false,
+            renderDeadline,
             apiStartTime,
         } = opts;
         let { optionsArgumentIssue: argumentIssue } = opts;
@@ -401,11 +414,19 @@ class AgChartsInternal {
             // A wrapper validated its raw prop before merging its container in, so the diagnostic
             // arrives on the options object; strip it here so nothing downstream sees it.
             [OPTIONS_ARGUMENT_ISSUE]: taggedIssue,
+            // Dropped, so that neither a later update nor an image-export clone inherits it from these options.
+            [RENDER_DEADLINE]: _renderDeadline,
             ...options
         } = (mutableOptions ?? {}) as Record<string | symbol, any>;
         argumentIssue ??= taggedIssue;
         const baseOptions = chart?.getChartOptions();
-        const newSpecialOverrides = { ...specialOverrides, document, window: userWindow, styleContainer, skipCss };
+        const newSpecialOverrides = {
+            ...specialOverrides,
+            document,
+            window: userWindow,
+            styleContainer,
+            skipCss,
+        };
         const withinStudio = isStudioChart(proxy, options);
         let licenceScope: LicenceScope | undefined;
         if (licenseManager == null && !withinStudio) {
@@ -548,7 +569,7 @@ class AgChartsInternal {
             AgChartsInternal.requestFactoryUpdate(chart, refreshedChartOptions);
         });
 
-        AgChartsInternal.requestFactoryUpdate(chart, chartOptions);
+        AgChartsInternal.requestFactoryUpdate(chart, chartOptions, { deadline: renderDeadline });
 
         return proxy;
     }
@@ -620,6 +641,7 @@ class AgChartsInternal {
         deltaOptions: DeepPartial<AgChartOptions>,
         apiStartTime?: number
     ) {
+        const renderDeadline = getRenderDeadline(deltaOptions);
         deltaOptions = deepClone(deltaOptions, ChartOptions.OPTIONS_CLONE_OPTS_FAST);
 
         const stripSymbols = jsonWalk(
@@ -636,6 +658,7 @@ class AgChartsInternal {
             proxy,
             deltaOptions,
             stripSymbols,
+            renderDeadline,
             apiStartTime,
         });
     }
@@ -670,7 +693,7 @@ class AgChartsInternal {
         );
     }
 
-    private static requestFactoryUpdate(chart: Chart, chartOptions: ChartOptions) {
+    private static requestFactoryUpdate(chart: Chart, chartOptions: ChartOptions, newUpdate?: RenderDeadline) {
         chart.queuedUserOptions.push(chartOptions.userOptions);
         chart.queuedChartOptions.push(chartOptions);
         chart.requestFactoryUpdate((chartRef) => {
@@ -683,6 +706,6 @@ class AgChartsInternal {
                 chartRef.queuedUserOptions.splice(0, queueIdx);
                 chartRef.queuedChartOptions.splice(0, queueIdx);
             });
-        });
+        }, newUpdate);
     }
 }

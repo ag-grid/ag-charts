@@ -1,4 +1,5 @@
 import {
+    checkRenderDeadline,
     ensureEpochColumn,
     first,
     isISO8601,
@@ -363,6 +364,7 @@ export class DataExtractor<D extends object, K extends keyof D & string> {
         let keyDefKeys: Map<ScopeId, unknown[]>;
         let scopeDataProcessed: Map<unknown[], ScopeId>;
         const keyProcessors = keyDefs.map((def) => getProcessValue(def));
+        const { renderDeadline } = this.ctx;
 
         const cloneScope = (source: unknown[], target: ScopeId) => {
             const sourceScope = scopeDataProcessed.get(source)!;
@@ -409,6 +411,7 @@ export class DataExtractor<D extends object, K extends keyof D & string> {
                 let invalidScopeKeysCount = 0;
                 let missingScopeData;
                 for (let datumIndex = 0; datumIndex < data.length; datumIndex++) {
+                    if ((datumIndex & 1023) === 0) checkRenderDeadline(renderDeadline);
                     if (data[datumIndex] == null || typeof data[datumIndex] !== 'object') {
                         // Count non-object items as invalid data
                         invalidScopeKeys ??= createArray(data.length, false);
@@ -547,6 +550,7 @@ export class DataExtractor<D extends object, K extends keyof D & string> {
         const columnHasIsoStrings: boolean[] = [];
         let maxDataLength = 0;
         const valueProcessors = valueDefs.map((def) => getProcessValue(def));
+        const { renderDeadline } = this.ctx;
 
         for (const [valueDefIndex, def] of valueDefs.entries()) {
             const { invalidValue } = def;
@@ -571,6 +575,7 @@ export class DataExtractor<D extends object, K extends keyof D & string> {
             };
             const tzTracker: TimezoneTracker = { explicit: undefined, implicit: undefined };
             for (let datumIndex = 0; datumIndex < columnSource.length; datumIndex++) {
+                if ((datumIndex & 1023) === 0) checkRenderDeadline(renderDeadline);
                 if (columnSource[datumIndex] == null || typeof columnSource[datumIndex] !== 'object') {
                     // Count non-object items as invalid data
                     this.markScopeDatumInvalid(def.scopes, columnSource, datumIndex, invalidData, invalidDataCount);

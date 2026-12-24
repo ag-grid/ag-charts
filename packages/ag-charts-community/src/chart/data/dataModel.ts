@@ -1,4 +1,11 @@
-import { Debug, type DomainWithMetadata, Logger, first } from 'ag-charts-core';
+import {
+    Debug,
+    type DomainWithMetadata,
+    Logger,
+    type RenderDeadline,
+    checkRenderDeadline,
+    first,
+} from 'ag-charts-core';
 
 import type { EventsHub } from '../../core/eventsHub';
 import type { ChartMode } from '../chartMode';
@@ -121,7 +128,8 @@ export class DataModel<
         private readonly logger: Logger,
         private readonly mode: ChartMode = 'standalone',
         readonly suppressFieldDotNotation: boolean = false,
-        private readonly eventsHub?: EventsHub
+        private readonly eventsHub?: EventsHub,
+        private readonly renderDeadline?: RenderDeadline
     ) {
         // Validate that keys appear before values in the definitions, as output ordering depends
         // on configuration ordering, but we process keys before values.
@@ -220,6 +228,7 @@ export class DataModel<
             processors: this.processors,
             debug: this.debug,
             logger: this.logger,
+            renderDeadline: this.renderDeadline,
             mode: this.mode,
             bandingConfig: this.opts.domainBandingConfig,
             suppressFieldDotNotation: this.suppressFieldDotNotation,
@@ -407,6 +416,7 @@ export class DataModel<
             reducers,
             processors,
             propertyProcessors,
+            renderDeadline,
         } = this;
         const start = performance.now();
 
@@ -415,25 +425,31 @@ export class DataModel<
         }
 
         let processedData: ProcessedData<D> = this.extractData(sources);
+        checkRenderDeadline(renderDeadline);
         if (groupByKeys) {
             processedData = this.dataGrouper.groupData(processedData);
         } else if (groupByFn) {
             processedData = this.dataGrouper.groupData(processedData, groupByFn(processedData));
         }
+        checkRenderDeadline(renderDeadline);
         if (groupProcessors.length > 0 && processedData.type === 'grouped') {
             this.aggregator.postProcessGroups(processedData);
         }
+        checkRenderDeadline(renderDeadline);
         if (aggregates.length > 0 && processedData.type === 'ungrouped') {
             this.aggregator.aggregateUngroupedData(processedData);
         } else if (aggregates.length > 0 && processedData.type === 'grouped') {
             this.aggregator.aggregateGroupedData(processedData);
         }
+        checkRenderDeadline(renderDeadline);
         if (propertyProcessors.length > 0) {
             this.postProcessProperties(processedData);
         }
+        checkRenderDeadline(renderDeadline);
         if (reducers.length > 0) {
             this.reduceData(processedData);
         }
+        checkRenderDeadline(renderDeadline);
         if (processors.length > 0) {
             this.postProcessData(processedData);
         }

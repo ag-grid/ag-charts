@@ -11,6 +11,7 @@ import {
     intervalRangeCount,
     intervalRangeNumeric,
 } from '../../time/range';
+import { checkRenderDeadline } from '../../time/renderDeadline';
 import { timeValueToNumber } from '../../time/timeFormatDefaults';
 import { intervalMilliseconds, toTimeInterval } from '../../time/timeInterval';
 import type { DomainWithMetadata, NormalizedDomain, ScaleTickParams, ScaleTickResult } from '../../types/scales';
@@ -116,9 +117,17 @@ export class UnitTimeScale extends DiscreteTimeScale {
         if (entry.bands === undefined) {
             // Lazily decode from encoded bands
             const params = entry.encodingParams;
-            entry.bands = params == null ? [] : entry.encodedBands.map((e) => decodeIntervalValue(e, params));
+            entry.bands = params == null ? [] : this.decodeBands(entry, (e) => decodeIntervalValue(e, params));
         }
         return entry.bands;
+    }
+
+    private decodeBands<T>({ encodedBands }: BandEntry, decode: (encoded: number) => T): T[] {
+        const { renderDeadline } = this;
+        return encodedBands.map((encoded, i) => {
+            if ((i & 1023) === 0) checkRenderDeadline(renderDeadline);
+            return decode(encoded);
+        });
     }
 
     protected override get numericBands(): number[] {
@@ -126,7 +135,7 @@ export class UnitTimeScale extends DiscreteTimeScale {
         if (entry.numericBands === undefined) {
             // Compute timestamps from encoded bands without creating Date objects first
             const params = entry.encodingParams;
-            entry.numericBands = params == null ? [] : entry.encodedBands.map((e) => encodedToTimestamp(e, params));
+            entry.numericBands = params == null ? [] : this.decodeBands(entry, (e) => encodedToTimestamp(e, params));
         }
         return entry.numericBands;
     }
@@ -358,9 +367,8 @@ export class UnitTimeScale extends DiscreteTimeScale {
         visibleRange: [number, number]
     ): number[] {
         if (typeof interval !== 'number') {
-            return intervalRange(interval, domain[0], domain[1], { extend: true, visibleRange }).map((d) =>
-                d.valueOf()
-            );
+            const rangeParams = { extend: true, visibleRange, renderDeadline: this.renderDeadline };
+            return intervalRange(interval, domain[0], domain[1], rangeParams).map((d) => d.valueOf());
         }
         // Numeric interval — bands themselves are the tick candidates
         return this.numericBands;

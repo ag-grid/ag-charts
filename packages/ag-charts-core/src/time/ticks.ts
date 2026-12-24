@@ -5,6 +5,7 @@ import { rescaleVisibleRange } from '../data/visibleRange';
 import { formatValue } from '../format/formatUtil';
 import { createNumberFormatter, parseNumberFormat } from '../format/numberFormat';
 import type { Logger } from '../logging/logger';
+import { type RenderDeadline, checkRenderDeadline } from './renderDeadline';
 import {
     durationMonth,
     durationWeek,
@@ -69,7 +70,8 @@ export function createTicks(
     count: number,
     minCount?: number,
     maxCount?: number,
-    visibleRange?: [number, number]
+    visibleRange?: [number, number],
+    renderDeadline?: RenderDeadline
 ): { ticks: number[]; count: number; firstTickIndex: number | undefined } {
     if (start === stop) return { ticks: [start], count: 1, firstTickIndex: 0 };
     if (count < 2) return { ticks: [start, stop], count: 2, firstTickIndex: 0 };
@@ -90,7 +92,7 @@ export function createTicks(
         visibleRange = rescaleVisibleRange(visibleRange, [start, stop], [d0, d1]);
     }
 
-    const { ticks } = range(d0, d1, step, visibleRange);
+    const { ticks } = range(d0, d1, step, visibleRange, renderDeadline);
     const firstTick = ticks.at(0);
     return {
         ticks,
@@ -374,7 +376,8 @@ export function range(
     start: number,
     end: number,
     step: number,
-    visibleRange?: [number, number]
+    visibleRange?: [number, number],
+    renderDeadline?: RenderDeadline
 ): { ticks: number[]; count: number; firstTickIndex: number | undefined } {
     if (!Number.isFinite(step) || step <= 0) {
         return { ticks: [], count: 0, firstTickIndex: undefined };
@@ -404,6 +407,7 @@ export function range(
 
     const ticks: number[] = [];
     for (let i = 0; ; i += 1) {
+        if ((i & 1023) === 0) checkRenderDeadline(renderDeadline);
         const p = Math.round((d0 + step * i) * f) / f;
         if (p > d1) break;
         if (p >= vd0 && p <= vd1) {

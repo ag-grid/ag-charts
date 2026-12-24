@@ -1,6 +1,7 @@
 import type { AgTimeInterval } from 'ag-charts-types';
 
 import type { Logger } from '../logging/logger';
+import type { RenderDeadline } from '../time/renderDeadline';
 
 export type ScaleType = 'number' | 'log' | 'time' | 'unit-time' | 'ordinal-time' | 'category' | 'mercator' | 'color';
 
@@ -66,6 +67,8 @@ export interface Scale<D, R, I = number> {
      * interpolation scales — so a warning is never silently dropped.
      */
     logger: Logger;
+    /** The owning chart's render deadline, injected alongside `logger`. */
+    renderDeadline?: RenderDeadline;
     readonly type: ScaleType;
     readonly defaultTickCount: number;
     domain: D[];

@@ -165,6 +165,7 @@ export * from './text/textWrapper';
 // time
 export * from './time/date';
 export * from './time/iso8601';
+export * from './time/renderDeadline';
 export * from './time/ticks';
 export * from './time/timeFormat';
 export * from './time/timeFormatDefaults';

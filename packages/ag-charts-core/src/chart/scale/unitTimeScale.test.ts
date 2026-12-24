@@ -4,6 +4,7 @@ import type { AgTimeInterval, AgTimeIntervalUnit } from 'ag-charts-types';
 
 import { Logger, ambientLogger } from '../../logging/logger';
 import { intervalRangeNumeric } from '../../time/range';
+import type { RenderDeadline } from '../../time/renderDeadline';
 import { ScaleAlignment, type ScaleTickParams } from '../../types/scales';
 import { UnitTimeScale } from './unitTimeScale';
 
@@ -627,6 +628,32 @@ describe('UnitTimeScale', () => {
 
             expect(scale.getBandCountForUpdate()).toBe(0);
             expect(warn).toHaveBeenCalledWith(BANDS_WARNING);
+        });
+    });
+
+    describe('render deadline', () => {
+        const ticksWithin = (deadline?: number) => {
+            const scale = createScale([new Date(2020, 0, 1), new Date(2024, 0, 1)], 'day');
+            scale.renderDeadline = { deadline };
+            return tickTimestamps(scale, { unit: 'month', step: 1 });
+        };
+
+        it('throws from ticks() once the deadline has passed', () => {
+            expect(() => ticksWithin(performance.now())).toThrow('Render deadline exceeded');
+        });
+
+        it('leaves the ticks unchanged while the deadline is still to come', () => {
+            expect(ticksWithin(Infinity)).toEqual(ticksWithin());
+        });
+
+        it('caches no bands from a decode the deadline cut short', () => {
+            const scale = createScale([new Date(2020, 0, 1), new Date(2024, 0, 1)], 'day');
+            const renderDeadline: RenderDeadline = { deadline: performance.now() };
+            scale.renderDeadline = renderDeadline;
+            expect(() => scale.bands).toThrow('Render deadline exceeded');
+
+            renderDeadline.deadline = undefined;
+            expect(scale.bands).toHaveLength(1462);
         });
     });
 });

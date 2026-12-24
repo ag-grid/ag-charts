@@ -68,6 +68,7 @@ export class AxisTicks {
 
     constructor(private readonly ctx: DynamicContext<_ModuleSupport.ChartRegistry>) {
         this.scale.logger = ctx.logger;
+        this.scale.renderDeadline = ctx.renderDeadline;
     }
 
     private get horizontal(): boolean {

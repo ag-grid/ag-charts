@@ -13,6 +13,7 @@ import {
     Transformable,
     TransformableText,
     angularPadding,
+    checkRenderDeadline,
     createIdsGenerator,
     extent,
     extractDomain,
@@ -433,6 +434,7 @@ export class GroupedCategoryAxis extends CategoryAxis<
                 let overflowing = 0;
                 let dropped = 0;
                 for (const candidate of candidatesAtDepth[depth]) {
+                    checkRenderDeadline(this.scale.renderDeadline);
                     const fitted = fitLabel(candidate, rotation);
                     fits.set(candidate, fitted);
                     if (fitted == null) {

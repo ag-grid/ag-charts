@@ -616,3 +616,11 @@ test('UTC year.every with defaultAlignment: interval', () => {
         new Date(Date.UTC(2300, 0, 1, 0, 0, 0, 0)),
     ]);
 });
+
+test('intervalRange throws once its render deadline has passed', () => {
+    expect(() =>
+        intervalRange('day', new Date(2020, 0, 1), new Date(2024, 0, 1), {
+            renderDeadline: { deadline: performance.now() },
+        })
+    ).toThrow('Render deadline exceeded');
+});

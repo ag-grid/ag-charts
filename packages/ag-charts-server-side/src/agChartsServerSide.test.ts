@@ -2,8 +2,10 @@ import type { Mock } from 'vitest';
 
 import { AllCommunityModule, ModuleRegistry } from 'ag-charts-community';
 import { setupMockConsole } from 'ag-charts-test';
+import type { AgLinearGaugeOptions } from 'ag-charts-types';
 
 import { AgChartsServerSide } from './agChartsServerSide';
+import * as environment from './environment';
 import type { AgFinancialChartRenderOptions, AgGaugeRenderOptions, AgRenderOptions } from './types';
 
 // Register community modules for testing
@@ -28,20 +30,20 @@ function prepareRenderOptions<T extends AgRenderOptions | AgFinancialChartRender
     return options;
 }
 
+/** Allow expected license messages (start with *), fail on unexpected errors/warnings. */
+function expectOnlyLicenseMessages() {
+    for (const method of ['error', 'warn'] as const) {
+        const mock = console[method] as Mock;
+        const unexpected = mock.mock.calls.map((args) => String(args[0] ?? '')).filter((msg) => !msg.startsWith('*'));
+        mock.mockClear();
+        expect(unexpected).toEqual([]);
+    }
+}
+
 describe('AgChartsServerSide', () => {
     setupMockConsole();
 
-    afterEach(() => {
-        // Allow expected license messages (start with *), fail on unexpected errors/warnings
-        for (const method of ['error', 'warn'] as const) {
-            const mock = console[method] as Mock;
-            const unexpected = mock.mock.calls
-                .map((args) => String(args[0] ?? ''))
-                .filter((msg) => !msg.startsWith('*'));
-            mock.mockClear();
-            expect(unexpected).toEqual([]);
-        }
-    });
+    afterEach(expectOnlyLicenseMessages);
 
     describe('render', () => {
         it('should render a simple line chart to buffer', async () => {
@@ -401,17 +403,7 @@ describe('AgChartsServerSide', () => {
 describe('AgChartsServerSide enterprise licensing', () => {
     setupMockConsole();
 
-    afterEach(() => {
-        // Allow expected license messages (start with *), fail on unexpected errors/warnings
-        for (const method of ['error', 'warn'] as const) {
-            const mock = console[method] as Mock;
-            const unexpected = mock.mock.calls
-                .map((args) => String(args[0] ?? ''))
-                .filter((msg) => !msg.startsWith('*'));
-            mock.mockClear();
-            expect(unexpected).toEqual([]);
-        }
-    });
+    afterEach(expectOnlyLicenseMessages);
 
     beforeAll(async () => {
         // Dynamic import required: static import would cause enterprise module registration
@@ -620,17 +612,7 @@ describe('AgChartsServerSide community-only watermark', () => {
     // setupMockConsole must be called BEFORE afterEach because vitest runs afterEach in LIFO order
     setupMockConsole();
 
-    afterEach(() => {
-        // Allow expected license messages (start with *), fail on unexpected errors/warnings
-        for (const method of ['error', 'warn'] as const) {
-            const mock = console[method] as Mock;
-            const unexpected = mock.mock.calls
-                .map((args) => String(args[0] ?? ''))
-                .filter((msg) => !msg.startsWith('*'));
-            mock.mockClear();
-            expect(unexpected).toEqual([]);
-        }
-    });
+    afterEach(expectOnlyLicenseMessages);
 
     beforeEach(async () => {
         // Reset license state — no license key set means watermark should appear
@@ -674,5 +656,160 @@ describe('AgChartsServerSide community-only watermark', () => {
         );
 
         expect(buffer).toMatchImageSnapshot(IMAGE_SNAPSHOT_OPTIONS);
+    });
+});
+
+describe('AgChartsServerSide timeout during synchronous work', () => {
+    // setupMockConsole must be called BEFORE afterEach because vitest runs afterEach in LIFO order
+    setupMockConsole();
+
+    beforeAll(async () => {
+        const { AllEnterpriseModule } = await import('ag-charts-enterprise');
+        ModuleRegistry.registerModules(AllEnterpriseModule);
+    });
+
+    afterEach(expectOnlyLicenseMessages);
+
+    function busyWait(ms: number) {
+        const end = performance.now() + ms;
+        while (performance.now() < end);
+    }
+
+    function slowFormatter() {
+        return vi.fn(({ value }: { value?: unknown }) => {
+            busyWait(5);
+            return String(value);
+        });
+    }
+
+    function slowCategoryChart(timeout: number) {
+        const formatter = slowFormatter();
+        const renderOptions: AgRenderOptions = {
+            options: {
+                data: Array.from({ length: 400 }, (_, i) => ({ x: `c${i}`, y: i })),
+                series: [{ type: 'bar', xKey: 'x', yKey: 'y' }],
+                axes: { x: { type: 'category', label: { formatter } }, y: { type: 'number' } },
+            },
+            width: 400,
+            height: 300,
+            timeout,
+        };
+        return { formatter, renderOptions };
+    }
+
+    const simpleChart = (): AgRenderOptions => ({
+        options: { data: [{ x: 'A', y: 1 }], series: [{ type: 'bar', xKey: 'x', yKey: 'y' }] },
+        width: 100,
+        height: 100,
+    });
+
+    it('should stop building axis labels once the timeout passes', async () => {
+        const { formatter, renderOptions } = slowCategoryChart(200);
+
+        await expect(AgChartsServerSide.render(renderOptions)).rejects.toThrow('Render timeout after 200ms');
+
+        expect(formatter.mock.calls.length).toBeLessThan(100);
+    });
+
+    it.each<[string, (formatter: ReturnType<typeof slowFormatter>) => AgRenderOptions['options']]>([
+        [
+            'a grouped category axis',
+            (formatter) => ({
+                data: Array.from({ length: 400 }, (_, i) => ({ x: [`g${i % 20}`, `c${i}`], y: i })),
+                series: [{ type: 'bar', xKey: 'x', yKey: 'y' }],
+                axes: { x: { type: 'grouped-category', label: { formatter } }, y: { type: 'number' } },
+            }),
+        ],
+        [
+            'an angle axis',
+            (formatter) => ({
+                data: Array.from({ length: 400 }, (_, i) => ({ x: `c${i}`, y: i })),
+                series: [{ type: 'radar-line', angleKey: 'x', radiusKey: 'y' }],
+                axes: { angle: { type: 'angle-category', label: { formatter } }, radius: { type: 'radius-number' } },
+            }),
+        ],
+    ])('should stop building the labels of %s once the timeout passes', async (_name, options) => {
+        const formatter = slowFormatter();
+
+        await expect(
+            AgChartsServerSide.render({ options: options(formatter), width: 4000, height: 300, timeout: 200 })
+        ).rejects.toThrow('Render timeout after 200ms');
+
+        expect(formatter.mock.calls.length).toBeLessThan(100);
+    });
+
+    it('should time out while generating the ticks of a log axis with a very large base', async () => {
+        const renderOptions: AgRenderOptions = {
+            options: {
+                data: [
+                    { x: 1, y: 1 },
+                    { x: 2, y: 1e6 },
+                ],
+                series: [{ type: 'line', xKey: 'x', yKey: 'y' }],
+                axes: { x: { type: 'number' }, y: { type: 'log', base: 1e6 } },
+            },
+            width: 400,
+            height: 300,
+            timeout: 200,
+        };
+
+        await expect(AgChartsServerSide.render(renderOptions)).rejects.toThrow('Render timeout after 200ms');
+    });
+
+    it.each<[string, (scale: AgLinearGaugeOptions['scale']) => AgGaugeRenderOptions['options']]>([
+        ['linear', (scale) => ({ type: 'linear-gauge', direction: 'horizontal', value: 60, scale })],
+        ['radial', (scale) => ({ type: 'radial-gauge', value: 60, scale })],
+    ])('should stop building %s gauge labels once the timeout passes', async (_name, options) => {
+        const formatter = slowFormatter();
+        const renderOptions: AgGaugeRenderOptions = {
+            options: options({ min: 0, max: 100, interval: { step: 0.25 }, label: { formatter } }),
+            width: 2000,
+            height: 1000,
+            timeout: 200,
+        };
+
+        await expect(AgChartsServerSide.renderGauge(renderOptions)).rejects.toThrow('Render timeout after 200ms');
+
+        expect(formatter.mock.calls.length).toBeLessThan(100);
+    });
+
+    it('should stop reading financial chart data once the timeout passes', async () => {
+        const rowCount = 4000;
+        let reads = 0;
+        const data = Array.from({ length: rowCount }, (_, i) => ({
+            date: new Date(2010, 0, i + 1),
+            open: 10,
+            high: 12,
+            low: 8,
+            volume: 100,
+            get close() {
+                reads++;
+                busyWait(0.5);
+                return 11;
+            },
+        }));
+
+        await expect(
+            AgChartsServerSide.renderFinancialChart({ options: { data }, width: 600, height: 400, timeout: 200 })
+        ).rejects.toThrow('Render timeout after 200ms');
+
+        expect(reads).toBeLessThan(rowCount);
+    });
+
+    it('should render after a render that timed out', async () => {
+        const timedOut = AgChartsServerSide.render(slowCategoryChart(50).renderOptions);
+        const queued = AgChartsServerSide.render(simpleChart());
+
+        await expect(timedOut).rejects.toThrow('Render timeout after 50ms');
+        expect((await queued).length).toBeGreaterThan(0);
+    });
+
+    it('should render after a render whose environment could not be created', async () => {
+        vi.spyOn(environment, 'createIsolatedEnvironment').mockImplementationOnce(() => {
+            throw new Error('no environment');
+        });
+
+        await expect(AgChartsServerSide.render(simpleChart())).rejects.toThrow('no environment');
+        expect((await AgChartsServerSide.render(simpleChart())).length).toBeGreaterThan(0);
     });
 });

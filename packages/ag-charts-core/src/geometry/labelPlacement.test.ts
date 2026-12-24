@@ -282,6 +282,32 @@ describe('placeLabels', () => {
         }
     });
 
+    it('places as normal after a solve that its render deadline cut short', () => {
+        const place = (deadline?: number) =>
+            normalise(
+                placeLabels(
+                    makeFixture(2, 40, bounds, 7919),
+                    bounds,
+                    5,
+                    [shapeObstacle(100, 100, 80, 80)],
+                    undefined,
+                    1,
+                    { deadline }
+                )
+            );
+        const baseline = place();
+
+        let now = 0;
+        const clock = vi.spyOn(performance, 'now').mockImplementation(() => now++);
+        try {
+            expect(() => place(20)).toThrow('Render deadline exceeded');
+        } finally {
+            clock.mockRestore();
+        }
+
+        expect(place()).toEqual(baseline);
+    });
+
     describe('markers of a series without labels', () => {
         const SHAPES: (AgMarkerShape | undefined)[] = [undefined, 'square', 'diamond', 'pin'];
         const markerSeries = (seed: number) => {
