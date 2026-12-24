@@ -1494,26 +1494,30 @@ export class TreemapSeries extends HierarchySeries<TreemapNode, Rect<TreemapNode
         const datumColor = colorKey == null ? undefined : readDatumKey(datum, colorKey, suppressFieldDotNotation);
         if (datumColor != null) {
             const { colorDomain } = this;
-            const content = formatManager.format(this.callWithContext.bind(this), {
-                type: 'number',
-                value: datumColor,
-                datum,
-                seriesId,
-                legendItemName: undefined,
-                key: colorKey,
-                source: 'tooltip',
-                property: 'color',
-                boundSeries: this.getFormatterContext('color'),
-                domain: colorDomain,
-                fractionDigits: undefined,
-                visibleDomain: undefined,
-            });
-            const binLabel = findDiscreteColorBinLabel(
-                this.colorScale,
-                options.colorScale.fills,
-                datumColor,
-                formatValue
-            );
+            let content: string | undefined;
+            let binLabel: string | undefined;
+            if (!this.isInvalidColor(colorKey!, datumColor)) {
+                content = formatManager.format(this.callWithContext.bind(this), {
+                    type: 'number',
+                    value: datumColor,
+                    datum,
+                    seriesId,
+                    legendItemName: undefined,
+                    key: colorKey,
+                    source: 'tooltip',
+                    property: 'color',
+                    boundSeries: this.getFormatterContext('color'),
+                    domain: colorDomain,
+                    fractionDigits: undefined,
+                    visibleDomain: undefined,
+                });
+                binLabel = findDiscreteColorBinLabel(
+                    this.colorScale,
+                    options.colorScale.fills,
+                    datumColor,
+                    formatValue
+                );
+            }
             data.push({
                 label: colorName,
                 fallbackLabel: this.keyName(colorKey!),

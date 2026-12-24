@@ -16,6 +16,7 @@ import {
     type PhasedTrajectory,
     type SceneGeometrySample,
     clickAction,
+    clickLegendItem,
     compareImageSnapshot,
     createSceneGeometrySampler,
     deproxy,
@@ -31,6 +32,7 @@ import {
     setupMockConsole,
     spyOnAnimationFrames,
     waitForChartStability,
+    withUndocumentedChartOptions,
     withUndocumentedOptions,
 } from 'ag-charts-community-test';
 import { type Text, Transformable } from 'ag-charts-core';
@@ -686,6 +688,48 @@ describe('PyramidSeries', () => {
                     series: [{ type: 'pyramid', stageKey: 'stage', valueKey: 'value' }],
                 })
             ).toMatchImageSnapshot(IMAGE_SNAPSHOT_DEFAULTS);
+        });
+    });
+
+    describe('invalid values (AG-19820)', () => {
+        const invalidOptions = (value: unknown, label?: AgPyramidSeriesOptions['label']): AgStandaloneChartOptions => ({
+            data: [
+                { group: 'Qualify', value: 7910 },
+                { group: 'Develop', value },
+                { group: 'Close', value: 4460 },
+            ],
+            series: [{ type: 'pyramid', stageKey: 'group', valueKey: 'value', label }],
+        });
+
+        const invalidWarning = (value: string | undefined) => [
+            `AG Charts - invalid value of type [${typeof value}] for [${getSeriesAt(chart).id} / valueKey] ignored:`,
+            `[${value}]`,
+        ];
+
+        it.each([undefined, 'invalid'])(
+            'warns that %s is invalid and keeps it from the label formatter',
+            async (value) => {
+                const formatter = vi.fn(({ value: labelValue }: { value: number }) => labelValue.toFixed(1));
+                chart = await createEnterpriseChart(invalidOptions(value, { formatter }));
+
+                expectWarningsCalls().toEqual([invalidWarning(value)]);
+                expect(new Set(formatter.mock.calls.map(([params]) => params.value))).toEqual(new Set([7910, 4460]));
+            }
+        );
+
+        it.each<[string, AgStandaloneChartOptions]>([
+            ['a numeric string', invalidOptions('5')],
+            ['an integrated chart', withUndocumentedChartOptions(invalidOptions('invalid'), { mode: 'integrated' })],
+        ])('logs nothing for %s', async (_name, options) => {
+            chart = await createEnterpriseChart(options);
+            expectWarningsCalls().toEqual([]);
+        });
+
+        it('warns about a stage with no value while the legend hides it, as it still blanks the pyramid', async () => {
+            chart = await createEnterpriseChart({ ...invalidOptions(8170), legend: { enabled: true } });
+            await clickLegendItem(chart, 1);
+            await chart.updateDelta({ data: [PYRAMID_EXAMPLE.data![0], { group: 'Develop' }] });
+            expectWarningsCalls().toEqual([invalidWarning(undefined)]);
         });
     });
 

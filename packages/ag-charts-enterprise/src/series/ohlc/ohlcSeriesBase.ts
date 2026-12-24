@@ -16,7 +16,6 @@ import {
     BandScale,
     type CallbackParamRules,
     ChartAxisDirection,
-    DebugMetrics,
     type DynamicContext,
     type FillStrokeMorph,
     type Mutable,
@@ -29,7 +28,7 @@ import {
     toNumber,
     withoutCasts,
 } from 'ag-charts-core';
-import type { NormalisedLineDash } from 'ag-charts-core';
+import type { ExtremesAggregationFilter, NormalisedLineDash } from 'ag-charts-core';
 import type { AgNumericValue } from 'ag-charts-types';
 
 import {
@@ -37,11 +36,7 @@ import {
     collectCrosshairSnapValues,
     resolveCrosshairSnapConfig,
 } from '../../utils/crosshairSnap';
-import {
-    type OhlcSeriesDataAggregationFilter,
-    aggregateOhlcDataFromDataModel,
-    aggregateOhlcDataFromDataModelPartial,
-} from './ohlcAggregation';
+import { aggregateSeriesExtremes } from '../extremesAggregation';
 import { OhlcBaseNode } from './ohlcNode';
 
 const OPEN = AGGREGATION_INDEX_X_MIN;
@@ -154,7 +149,7 @@ interface OhlcSeriesNodeDatumContext {
     readonly highKey: string;
     readonly lowKey: string;
 
-    readonly dataAggregationFilter: OhlcSeriesDataAggregationFilter | undefined;
+    readonly dataAggregationFilter: ExtremesAggregationFilter | undefined;
     readonly range: number;
 
     // Scratch object for reuse (mutated in loops)
@@ -244,7 +239,7 @@ export abstract class OhlcSeriesBase<
         ]);
     }
 
-    private readonly aggregationManager = new AggregationManager<OhlcSeriesDataAggregationFilter>();
+    private readonly aggregationManager = new AggregationManager<ExtremesAggregationFilter>();
     private nodeDatumContext?: OhlcSeriesNodeDatumContext;
 
     constructor(moduleCtx: DynamicContext<_ModuleSupport.ChartRegistry>) {
@@ -305,54 +300,17 @@ export abstract class OhlcSeriesBase<
 
         this.smallestDataInterval = processedData.reduced?.smallestKeyInterval;
 
-        this.aggregateData(dataModel, processedData as any as _ModuleSupport.UngroupedData<any>);
+        aggregateSeriesExtremes(
+            this,
+            this.aggregationManager,
+            this.axes[ChartAxisDirection.X],
+            dataModel,
+            processedData,
+            'highValue',
+            'lowValue'
+        );
 
         this.animationState.transition('updateData');
-    }
-
-    private aggregateData(
-        dataModel: _ModuleSupport.DataModel<any, any, any>,
-        processedData: _ModuleSupport.UngroupedData<any>
-    ) {
-        this.aggregationManager.markStale(processedData.input.count);
-
-        if (processedData.type !== 'ungrouped') return;
-        if (processedDataIsAnimatable(processedData)) return;
-
-        const xAxis = this.axes[ChartAxisDirection.X];
-        if (xAxis == null) return;
-
-        const targetRange = this.estimateTargetRange();
-
-        this.aggregationManager.aggregate({
-            computePartial: (existingFilters) =>
-                aggregateOhlcDataFromDataModelPartial(
-                    xAxis.scale.type,
-                    dataModel,
-                    processedData,
-                    this,
-                    targetRange,
-                    existingFilters
-                ),
-            computeFull: (existingFilters) =>
-                aggregateOhlcDataFromDataModel(xAxis.scale.type, dataModel, processedData, this, existingFilters),
-            targetRange,
-        });
-
-        const filters = this.aggregationManager.filters;
-        if (filters && filters.length > 0) {
-            DebugMetrics.record(
-                `${this.type}:aggregation`,
-                filters.map((f) => f.maxRange)
-            );
-        }
-    }
-
-    private estimateTargetRange(): number {
-        const xAxis = this.axes[ChartAxisDirection.X];
-        if (!xAxis) return -1;
-        const [r0, r1] = xAxis.scale.range;
-        return Math.abs(r1 - r0);
     }
 
     // Picked datums use `midpointIndices[i]`, rarely one of the four extrema, so the bucket is

@@ -20,7 +20,6 @@ import {
     type CandidateStyleResolver,
     ChartAxisDirection,
     DEFAULT_MARKERLESS_LABEL_GAP,
-    DebugMetrics,
     type DeepPartial,
     type DeepRequired,
     type DomainWithMetadata,
@@ -60,6 +59,7 @@ import {
 } from 'ag-charts-core';
 import type {
     BoxBounds,
+    ExtremesAggregationFilter,
     LabelMarkerStyle,
     LabelMarkers,
     NormalisedLineDash,
@@ -78,11 +78,7 @@ import {
     collectCrosshairSnapValues,
     resolveCrosshairSnapConfig,
 } from '../../utils/crosshairSnap';
-import {
-    type RangeAreaSeriesDataAggregationFilter,
-    aggregateRangeAreaDataFromDataModel,
-    aggregateRangeAreaDataFromDataModelPartial,
-} from './rangeAreaAggregation';
+import { aggregateSeriesExtremes } from '../extremesAggregation';
 import { calculateIntersectionSegments, findRangeAreaIntersections } from './rangeAreaIntersection';
 import {
     type RangeAreaContext,
@@ -192,7 +188,7 @@ interface RangeAreaSeriesNodeDatumContext
     readonly xAxisRange: [number, number];
 
     // Aggregation (using shared ExtremesAggregationFilter)
-    readonly dataAggregationFilter: RangeAreaSeriesDataAggregationFilter | undefined;
+    readonly dataAggregationFilter: ExtremesAggregationFilter | undefined;
     readonly range: number;
 
     // Pre-computed flags
@@ -362,7 +358,7 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
         ]);
     }
 
-    private readonly aggregationManager = new AggregationManager<RangeAreaSeriesDataAggregationFilter>();
+    private readonly aggregationManager = new AggregationManager<ExtremesAggregationFilter>();
     private nodeDatumContext?: RangeAreaSeriesNodeDatumContext;
     private markerDrawMode: _ModuleSupport.MarkerDrawMode = { needsNodeData: false, hideWithSize0: false };
     private markersEnabled = { low: false, high: false };
@@ -430,47 +426,17 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
             ],
         });
 
-        this.aggregateData(dataModel, processedData);
+        aggregateSeriesExtremes(
+            this,
+            this.aggregationManager,
+            this.axes[ChartAxisDirection.X],
+            dataModel,
+            processedData,
+            'yHighValue',
+            'yLowValue'
+        );
 
         this.animationState.transition('updateData');
-    }
-
-    private aggregateData(
-        dataModel: _ModuleSupport.DataModel<any, any, any>,
-        processedData: _ModuleSupport.ProcessedData<any>
-    ): void {
-        this.aggregationManager.markStale(processedData.input.count);
-
-        if (processedData.type !== 'ungrouped') return;
-        if (processedDataIsAnimatable(processedData)) return;
-
-        const xAxis = this.axes[ChartAxisDirection.X];
-        if (xAxis == null) return;
-
-        const targetRange = this.estimateTargetRange();
-
-        this.aggregationManager.aggregate({
-            computePartial: (existingFilters) =>
-                aggregateRangeAreaDataFromDataModelPartial(
-                    xAxis.scale.type,
-                    dataModel,
-                    processedData,
-                    this,
-                    targetRange,
-                    existingFilters
-                ),
-            computeFull: (existingFilters) =>
-                aggregateRangeAreaDataFromDataModel(xAxis.scale.type, dataModel, processedData, this, existingFilters),
-            targetRange,
-        });
-
-        const filters = this.aggregationManager.filters;
-        if (filters && filters.length > 0) {
-            DebugMetrics.record(
-                `${this.type}:aggregation`,
-                filters.map((f) => f.maxRange)
-            );
-        }
     }
 
     protected override createBucketLookupFeature(): _ModuleSupport.BucketLookupFeature {
@@ -484,15 +450,6 @@ export class RangeAreaSeries extends _ModuleSupport.CartesianSeries<RangeAreaSer
             domainKey: 'key',
             canonicalExtremaSlots: [AGGREGATION_INDEX_Y_MAX, AGGREGATION_INDEX_Y_MIN],
         });
-    }
-
-    private estimateTargetRange(): number {
-        const xAxis = this.axes[ChartAxisDirection.X];
-        if (xAxis?.scale?.range) {
-            const [r0, r1] = xAxis.scale.range;
-            return Math.abs(r1 - r0);
-        }
-        return this.ctx.scene?.canvas?.width ?? 800;
     }
 
     /**

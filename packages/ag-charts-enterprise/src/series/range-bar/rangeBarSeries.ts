@@ -16,7 +16,6 @@ import {
     type BoxBounds,
     type CallbackParamRules,
     ChartAxisDirection,
-    DebugMetrics,
     type DomainWithMetadata,
     type DynamicContext,
     type FillStrokeMorph,
@@ -57,7 +56,14 @@ import {
     upsertNodeDatum,
     withoutCasts,
 } from 'ag-charts-core';
-import type { BBox, NormalisedLineDash, RestingItemStyles, Selection, Text } from 'ag-charts-core';
+import type {
+    BBox,
+    ExtremesAggregationFilter,
+    NormalisedLineDash,
+    RestingItemStyles,
+    Selection,
+    Text,
+} from 'ag-charts-core';
 import type { AgNumericValue, PaddingOptions } from 'ag-charts-types';
 
 import {
@@ -65,11 +71,7 @@ import {
     collectCrosshairSnapValues,
     resolveCrosshairSnapConfig,
 } from '../../utils/crosshairSnap';
-import {
-    type RangeBarSeriesDataAggregationFilter,
-    aggregateRangeBarDataFromDataModel,
-    aggregateRangeBarDataFromDataModelPartial,
-} from './rangeBarAggregation';
+import { aggregateSeriesExtremes } from '../extremesAggregation';
 
 const RANGE_BAR_VALUE_KEYS = ['yLowKey', 'yHighKey'] as const;
 
@@ -198,7 +200,7 @@ interface RangeBarSeriesNodeDatumContext extends _ModuleSupport.CartesianCreateN
     readonly labelRoutesThroughEngine: boolean;
     readonly labelFit: LabelFit | undefined;
 
-    readonly dataAggregationFilter: RangeBarSeriesDataAggregationFilter | undefined;
+    readonly dataAggregationFilter: ExtremesAggregationFilter | undefined;
     readonly xPosition: (index: number) => number;
 }
 
@@ -316,7 +318,7 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
     static override readonly className = 'RangeBarSeries';
     static readonly type = 'range-bar' as const;
 
-    private readonly aggregationManager = new AggregationManager<RangeBarSeriesDataAggregationFilter>();
+    private readonly aggregationManager = new AggregationManager<ExtremesAggregationFilter>();
     private nodeDatumContext?: RangeBarSeriesNodeDatumContext;
 
     override createNodeParams(datum: RangeBarNodeDatum) {
@@ -403,47 +405,17 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
         this.smallestDataInterval = processedData.reduced?.smallestKeyInterval;
         this.largestDataInterval = processedData.reduced?.largestKeyInterval;
 
-        this.aggregateData(dataModel, processedData);
+        aggregateSeriesExtremes(
+            this,
+            this.aggregationManager,
+            this.getCategoryAxis(),
+            dataModel,
+            processedData,
+            'yHighValue',
+            'yLowValue'
+        );
 
         this.animationState.transition('updateData');
-    }
-
-    private aggregateData(
-        dataModel: _ModuleSupport.DataModel<any, any, any>,
-        processedData: _ModuleSupport.ProcessedData<any>
-    ) {
-        this.aggregationManager.markStale(processedData.input.count);
-
-        if (processedData.type !== 'ungrouped') return;
-        if (processedDataIsAnimatable(processedData)) return;
-
-        const xAxis = this.getCategoryAxis();
-        if (xAxis == null) return;
-
-        const targetRange = this.estimateTargetRange();
-
-        this.aggregationManager.aggregate({
-            computePartial: (existingFilters) =>
-                aggregateRangeBarDataFromDataModelPartial(
-                    xAxis.scale.type,
-                    dataModel,
-                    processedData,
-                    this,
-                    targetRange,
-                    existingFilters
-                ),
-            computeFull: (existingFilters) =>
-                aggregateRangeBarDataFromDataModel(xAxis.scale.type, dataModel, processedData, this, existingFilters),
-            targetRange,
-        });
-
-        const filters = this.aggregationManager.filters;
-        if (filters && filters.length > 0) {
-            DebugMetrics.record(
-                `${this.type}:aggregation`,
-                filters.map((f) => f.maxRange)
-            );
-        }
     }
 
     /** How far `bar`'s labels are held in from its edges, against the stroke it is drawn with at rest. */
@@ -464,14 +436,6 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
             dataSelectionService: this.ctx.dataSelectionService,
             domainKey: 'key',
         });
-    }
-
-    private estimateTargetRange(): number {
-        const xAxis = this.getCategoryAxis();
-        if (xAxis?.scale == null) return 0;
-
-        const [r0, r1] = xAxis.scale.range;
-        return Math.abs(r1 - r0);
     }
 
     override getSeriesDomain(direction: ChartAxisDirection): DomainWithMetadata<any> {
@@ -827,7 +791,7 @@ export class RangeBarSeries extends _ModuleSupport.AbstractBarSeries<RangeBarSer
     private createNodeDataWithAggregation(
         ctx: RangeBarSeriesNodeDatumContext,
         nodeDatumParamsScratch: NodeDatumParams,
-        dataAggregationFilter: RangeBarSeriesDataAggregationFilter
+        dataAggregationFilter: ExtremesAggregationFilter
     ): void {
         const { maxRange, indexData, midpointIndices } = dataAggregationFilter;
         const [start, end] = visibleRangeIndices(1, maxRange, ctx.xAxis.range, (index) => {

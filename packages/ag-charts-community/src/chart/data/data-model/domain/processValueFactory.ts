@@ -48,6 +48,11 @@ function trackMissingValue(missing: Map<string, number>, valueScopes: string | s
     }
 }
 
+/** Warns once per scope, property and type of invalid value. */
+export function warnInvalidValue(logger: Logger, scopes: string | string[], id: string | undefined, value: any): void {
+    logger.warnOnce(`invalid value of type [${typeof value}] for [${scopes} / ${id}] ignored:`, `[${value}]`);
+}
+
 /**
  * Helper: Handles invalid value case - sets result, optionally extends domain, logs warning.
  * Named function for profiler visibility.
@@ -62,8 +67,7 @@ function handleInvalidValue(meta: ValidationMeta, value: any): void {
     }
 
     if (meta.mode !== 'integrated') {
-        const message = `invalid value of type [${typeof value}] for [${meta.def.scopes} / ${meta.def.id}] ignored:`;
-        meta.logger.warnOnce(message, `[${value}]`);
+        warnInvalidValue(meta.logger, meta.def.scopes, meta.def.id, value);
     }
     meta.reusableResult.value = undefined;
 }
