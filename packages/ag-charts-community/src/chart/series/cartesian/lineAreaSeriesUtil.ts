@@ -20,13 +20,7 @@ import type {
 
 import type { ChartAxis } from '../../chartAxis';
 import type { DataModel, DatumPropertyDefinition, ProcessedData, PropertyDefinition } from '../../data/dataModel';
-import {
-    createDatumId,
-    groupAccumulativeValueProperty,
-    normaliseGroupTo,
-    processedDataIsAnimatable,
-    valueProperty,
-} from '../../data/processors';
+import { groupAccumulativeValueProperty, normaliseGroupTo, valueProperty } from '../../data/processors';
 import type { CategoryLegendDatum, ChartLegendType } from '../../legend/legendDatum';
 import type { LegendSymbolOptions } from '../../legend/legendSymbol';
 import type { Marker } from '../../marker/marker';
@@ -188,24 +182,19 @@ export function createLineAreaMarkerView(series: LineAreaSeries): StyleView<Mark
     });
 }
 
-export function updateLineAreaMarkerSelection<TDatum extends LineAreaMarkerDatum & { readonly xValue: any }>(
+export function updateLineAreaMarkerSelection<TDatum extends LineAreaMarkerDatum>(
     datumSelection: Selection<TDatum, Marker<TDatum>>,
     nodeData: TDatum[],
     markerDrawMode: MarkerDrawMode,
-    markerDirty: boolean,
-    processedData: ProcessedData<any>
+    markerDirty: boolean
 ) {
     if (markerDirty) {
         datumSelection.clear();
         datumSelection.cleanup();
     }
 
-    const data = filterMarkerNodeData(nodeData, markerDrawMode);
-    if (!processedDataIsAnimatable(processedData)) {
-        // Optimised update path, no need to match nodes by id
-        return datumSelection.update(data);
-    }
-    return datumSelection.update(data, undefined, (datum) => createDatumId(datum.xValue));
+    // Matched by index, so the draw order always follows the data order.
+    return datumSelection.update(filterMarkerNodeData(nodeData, markerDrawMode));
 }
 
 export function resolveXColumn(
