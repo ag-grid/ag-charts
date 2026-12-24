@@ -728,7 +728,7 @@ describe('PyramidSeries', () => {
         it('logs nothing for a stage the legend hides until it is shown', async () => {
             chart = await createEnterpriseChart({ ...invalidOptions(8170), legend: { enabled: true } });
             await clickLegendItem(chart, 1);
-            await chart.updateDelta({ data: invalidOptions(undefined).data });
+            await chart.updateDelta({ data: [PYRAMID_EXAMPLE.data![0], { group: 'Develop' }] });
             expectWarningsCalls().toEqual([]);
 
             await clickLegendItem(chart, 1);
