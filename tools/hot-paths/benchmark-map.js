@@ -104,11 +104,10 @@ const RULES = [
     { re: series('histogram'), types: ['histogram'] },
     { re: series('ohlc'), types: ['ohlc'] },
     { re: series('hlc'), types: ['hlc'] },
-    // hlc imports its aggregation from the ohlc folder.
-    { re: /(^|\/)ohlcAggregation\.ts$/, types: ['hlc'] },
     { re: series('candlestick'), types: ['candlestick'] },
     { re: series('range-bar'), types: ['range-bar'] },
     { re: series('range-area'), types: ['range-area'] },
+    { re: /(^|\/)extremesAggregation\.ts$/, types: ['ohlc', 'candlestick', 'hlc', 'range-bar', 'range-area'] },
 
     // Hierarchy series with an example.
     { re: series('organization'), types: ['organization'] },

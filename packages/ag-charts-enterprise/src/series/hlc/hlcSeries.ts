@@ -15,7 +15,6 @@ import {
     BBox,
     type CallbackParamRules,
     ChartAxisDirection,
-    DebugMetrics,
     type DeepPartial,
     type DeepRequired,
     type DomainWithMetadata,
@@ -40,7 +39,7 @@ import {
     toNumber,
     withoutCasts,
 } from 'ag-charts-core';
-import type { Path, SegmentedPath, Selection, Text } from 'ag-charts-core';
+import type { ExtremesAggregationFilter, Path, SegmentedPath, Selection, Text } from 'ag-charts-core';
 import type { AgNumericValue, CssColor } from 'ag-charts-types';
 
 import {
@@ -48,11 +47,7 @@ import {
     collectCrosshairSnapValues,
     resolveCrosshairSnapConfig,
 } from '../../utils/crosshairSnap';
-import {
-    type OhlcSeriesDataAggregationFilter,
-    aggregateOhlcDataFromDataModel,
-    aggregateOhlcDataFromDataModelPartial,
-} from '../ohlc/ohlcAggregation';
+import { aggregateSeriesExtremes } from '../extremesAggregation';
 import { hlcBandsMarker } from './hlcLegendSymbol';
 import { type HlcContext, type HlcMarkerDatum, type HlcSeriesParams, prepareHlcPathAnimation } from './hlcUtil';
 
@@ -146,7 +141,7 @@ interface HlcSeriesNodeDatumContext extends _ModuleSupport.CartesianCreateNodeDa
     readonly closeValues: AgNumericValue[];
     readonly xOffset: number;
     readonly xAxisRange: [number, number];
-    readonly dataAggregationFilter: OhlcSeriesDataAggregationFilter | undefined;
+    readonly dataAggregationFilter: ExtremesAggregationFilter | undefined;
     readonly highKey: string;
     readonly lowKey: string;
     readonly closeKey: string;
@@ -256,7 +251,7 @@ export class HlcSeries extends _ModuleSupport.CartesianSeries<HlcSeriesTypes> {
         ]);
     }
 
-    private readonly aggregationManager = new AggregationManager<OhlcSeriesDataAggregationFilter>();
+    private readonly aggregationManager = new AggregationManager<ExtremesAggregationFilter>();
     /** Kept so focus and tooltips can resolve datums that are outside the current node data. */
     private nodeDatumContext?: HlcSeriesNodeDatumContext;
     private hideWithSize0 = false;
@@ -320,47 +315,17 @@ export class HlcSeries extends _ModuleSupport.CartesianSeries<HlcSeriesTypes> {
             ],
         });
 
-        this.aggregateData(dataModel, processedData);
+        aggregateSeriesExtremes(
+            this,
+            this.aggregationManager,
+            this.axes[ChartAxisDirection.X],
+            dataModel,
+            processedData,
+            'highValue',
+            'lowValue'
+        );
 
         this.animationState.transition('updateData');
-    }
-
-    private aggregateData(
-        dataModel: _ModuleSupport.DataModel<any, any, any>,
-        processedData: _ModuleSupport.ProcessedData<any>
-    ): void {
-        this.aggregationManager.markStale(processedData.input.count);
-
-        if (processedData.type !== 'ungrouped') return;
-        if (processedDataIsAnimatable(processedData)) return;
-
-        const xAxis = this.axes[ChartAxisDirection.X];
-        if (xAxis == null) return;
-
-        const targetRange = this.estimateTargetRange();
-
-        this.aggregationManager.aggregate({
-            computePartial: (existingFilters) =>
-                aggregateOhlcDataFromDataModelPartial(
-                    xAxis.scale.type,
-                    dataModel,
-                    processedData,
-                    this,
-                    targetRange,
-                    existingFilters
-                ),
-            computeFull: (existingFilters) =>
-                aggregateOhlcDataFromDataModel(xAxis.scale.type, dataModel, processedData, this, existingFilters),
-            targetRange,
-        });
-
-        const filters = this.aggregationManager.filters;
-        if (filters && filters.length > 0) {
-            DebugMetrics.record(
-                `${this.type}:aggregation`,
-                filters.map((f) => f.maxRange)
-            );
-        }
     }
 
     // Aggregated datums sit at `midpointIndices[i]`, rarely one of the extrema, so the bucket is
@@ -375,15 +340,6 @@ export class HlcSeries extends _ModuleSupport.CartesianSeries<HlcSeriesTypes> {
             dataSelectionService: this.ctx.dataSelectionService,
             domainKey: 'key',
         });
-    }
-
-    private estimateTargetRange(): number {
-        const xAxis = this.axes[ChartAxisDirection.X];
-        if (xAxis?.scale?.range) {
-            const [r0, r1] = xAxis.scale.range;
-            return Math.abs(r1 - r0);
-        }
-        return this.ctx.scene?.canvas?.width ?? 800;
     }
 
     protected override createNodeDatumContext(

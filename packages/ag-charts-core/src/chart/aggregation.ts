@@ -941,9 +941,6 @@ export interface AggregationLevelState {
  * Computes midpoint indices from aggregation index data.
  * For each bucket, calculates the midpoint between min and max X indices.
  *
- * This generic helper consolidates the `getMidpoints()` functions from
- * rangeBarAggregation and ohlcAggregation, and `getIndices()` from barAggregation.
- *
  * @param maxRange - Number of aggregation buckets
  * @param indexData - Aggregation index data (TypedArray)
  * @param reuseMidpointData - Optional pre-allocated array to reuse (must be correct size)

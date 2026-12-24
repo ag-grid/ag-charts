@@ -62,7 +62,7 @@ import {
     withUndocumentedChartOptions,
     withUndocumentedOptions,
 } from 'ag-charts-community-test';
-import { Shape, Transformable, roundTo } from 'ag-charts-core';
+import { ChartAxisDirection, Shape, Transformable, roundTo } from 'ag-charts-core';
 import { classCast } from 'ag-charts-test';
 
 import { ENTERPRISE_SERIES_FIXTURES } from '../../test/conformance/enterpriseSeriesFixtures';
@@ -2481,8 +2481,8 @@ describe('RangeBarSeries aggregated device-pixel snap', () => {
             );
 
             const series = getSeriesAggregationInternals(chart);
-            expect(typeof series.estimateTargetRange).toBe('function');
-            const filter = series.aggregationManager?.getFilterForRange(series.estimateTargetRange!());
+            const [x0, x1] = getSeriesInstance(chart, RangeBarSeries).axes[ChartAxisDirection.X]!.scale.range;
+            const filter = series.aggregationManager?.getFilterForRange(Math.abs(x1 - x0));
             expect(filter).toBeDefined();
             const nodeCount = series.contextNodeData?.nodeData?.length ?? 0;
             expect(nodeCount).toBeGreaterThan(0);
