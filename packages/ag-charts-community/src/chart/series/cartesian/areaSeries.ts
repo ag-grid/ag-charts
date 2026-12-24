@@ -229,6 +229,13 @@ function isInvalidDatum(invalidData: ReadonlyArray<boolean> | undefined, yValues
     return invalidData?.[datumIndex] === true || !isContinuous(yValues[datumIndex]);
 }
 
+function pushSpanPoints(points: Point[], span: LinePathSpan['span']): void {
+    const [start, end] = spanRange(span);
+    points.push(start);
+    if (span.type === 'multi-line') points.push(...span.midPoints);
+    points.push(end);
+}
+
 /**
  * Joins pieces of a bucket into one span that follows `base` wherever there is no piece, so that nothing is filled
  * there. A stacked series above uses it as its own base, which needs exactly one span per bucket.
@@ -236,19 +243,15 @@ function isInvalidDatum(invalidData: ReadonlyArray<boolean> | undefined, yValues
 function joinPiecesAlongBase(pieces: LinePathSpan[], base: LinePathSpan): LinePathSpan {
     const [baseStart, baseEnd] = spanRange(base.span);
     const midPoints: Point[] = [];
-    const pushSpan = (span: LinePathSpan['span']) => {
-        const [start, end] = spanRange(span);
-        midPoints.push(start, ...(span.type === 'multi-line' ? span.midPoints : []), end);
-    };
 
     let x = baseStart.x;
     for (const { span } of pieces) {
         const [start, end] = spanRange(span);
-        pushSpan(clipSpanX(base.span, x, start.x));
-        pushSpan(span);
+        pushSpanPoints(midPoints, clipSpanX(base.span, x, start.x));
+        pushSpanPoints(midPoints, span);
         x = end.x;
     }
-    pushSpan(clipSpanX(base.span, x, baseEnd.x));
+    pushSpanPoints(midPoints, clipSpanX(base.span, x, baseEnd.x));
 
     return {
         ...base,
