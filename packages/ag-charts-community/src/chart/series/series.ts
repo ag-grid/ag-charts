@@ -790,9 +790,9 @@ export abstract class Series<
     }
 
     /** Warns, as the data model does, about a value the series reads itself that does not convert to a number. */
-    protected warnIfNotConvertible(propertyId: string, value: unknown) {
+    protected warnIfNotConvertible(option: string, value: unknown) {
         if (isConvertibleToNumber(value) || this.ctx.chartState.getValue('options', 'mode') === 'integrated') return;
-        warnInvalidValue(this.ctx.logger, this.id, propertyId, value);
+        warnInvalidValue(this.ctx.logger, this.id, option, value);
     }
 
     /** The tooltip name for a datum key that has no display name set. */

@@ -333,7 +333,7 @@ export class PyramidSeries extends _ModuleSupport.DataModelSeries<
             const yValue = yValues[datumIndex];
             const enabled = visible && (legendManager?.getItemEnabled({ seriesId, itemId: datumIndex }) ?? true);
 
-            this.warnIfNotConvertible('yValue', yValue);
+            this.warnIfNotConvertible('valueKey', yValue);
             yTotal += toNumber(yValue);
 
             if (stageLabelData == null) continue;

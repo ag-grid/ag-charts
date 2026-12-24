@@ -319,7 +319,7 @@ export abstract class HierarchySeries<
                 minColor = Math.min(minColor, colorValue);
                 maxColor = Math.max(maxColor, colorValue);
             } else if (colorValue !== undefined) {
-                this.warnIfNotConvertible('colorValue', colorValue);
+                this.warnIfNotConvertible('colorKey', colorValue);
             }
 
             ++datumIndex;

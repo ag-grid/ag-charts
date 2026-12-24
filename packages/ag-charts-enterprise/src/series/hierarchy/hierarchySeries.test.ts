@@ -252,7 +252,7 @@ describe.each(['treemap', 'sunburst'] as const)('%s invalid colour values (AG-19
     };
 
     const invalidWarning = () => [
-        `AG Charts - invalid value of type [string] for [${getSeriesAt(chart).id} / colorValue] ignored:`,
+        `AG Charts - invalid value of type [string] for [${getSeriesAt(chart).id} / colorKey] ignored:`,
         '[invalid]',
     ];
     const drawnTexts = () =>
