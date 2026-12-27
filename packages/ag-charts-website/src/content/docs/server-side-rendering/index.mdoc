@@ -149,6 +149,8 @@ const buffer = await AgChartsServerSide.render({
 
 Increase the timeout for charts with large datasets or complex animations that need more time to settle. Decrease it in request handlers where fast failure is preferable to a long wait.
 
+The timeout is best effort, not a guarantee. It is checked at intervals during the render, so a single long synchronous step, such as drawing a very large chart, can overrun it. Limit the size of the data you render, and if you need a hard limit, render in a separate process that you can stop.
+
 ## Image Format
 
 ### High-DPI Output

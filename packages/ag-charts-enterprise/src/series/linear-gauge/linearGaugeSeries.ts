@@ -189,6 +189,7 @@ export class LinearGaugeSeries extends _ModuleSupport.Series<
             pickModes: [SeriesNodePickMode.EXACT_SHAPE_MATCH, SeriesNodePickMode.NEAREST_NODE],
             usesPlacedLabels: true,
         });
+        this.scale.renderDeadline = moduleCtx.renderDeadline;
         this.animationState = createGaugeAnimationState(this, () => this.animateReadyResize());
 
         this.scaleGroup.pointerEvents = PointerEvents.None;

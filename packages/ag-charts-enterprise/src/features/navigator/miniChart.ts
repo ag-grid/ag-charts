@@ -228,7 +228,8 @@ export class MiniChart extends AbstractModuleInstance {
                   this.ctx.chartState.getValue('options', 'mode'),
                   this.ctx.chartState.getValue('options', 'suppressFieldDotNotation'),
                   this.ctx.eventsHub,
-                  this.ctx.logger
+                  this.ctx.logger,
+                  this.ctx.renderDeadline
               )
             : mainDataController;
 

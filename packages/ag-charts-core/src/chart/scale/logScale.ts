@@ -2,6 +2,7 @@ import type { AgNumericValue } from 'ag-charts-types';
 
 import { findMinMax, findRangeExtent } from '../../data/numberArray';
 import { isInteger } from '../../data/numbers';
+import { checkRenderDeadline } from '../../time/renderDeadline';
 import { createTicks, isDenseInterval, range } from '../../time/ticks';
 import type { ScaleTickParams, ScaleTickResult } from '../../types/scales';
 import { ContinuousScale } from './continuousScale';
@@ -115,7 +116,7 @@ export class LogScale extends ContinuousScale<number> {
         if (interval != null && interval !== 0 && !Number.isNaN(interval)) {
             const inBounds = (tick: number) => tick >= start && tick <= stop;
             const step = Math.min(Math.abs(interval), Math.abs(p1 - p0));
-            const { ticks: rangeTicks, count, firstTickIndex } = range(p0, p1, step, visibleRange);
+            const { ticks: rangeTicks, count, firstTickIndex } = range(p0, p1, step, visibleRange, this.renderDeadline);
             const ticks = rangeTicks.map(this.pow).filter(inBounds);
 
             if (!isDenseInterval(ticks.length, this.getPixelRange(), this.logger)) {
@@ -128,7 +129,15 @@ export class LogScale extends ContinuousScale<number> {
         // returns ticks in the format [10^1, 10^2, 10^3, 10^4, ...].
         if (!isInteger(base) || p1 - p0 >= tickCount) {
             const step = Math.min(p1 - p0, tickCount);
-            const { ticks, count, firstTickIndex } = createTicks(p0, p1, step, undefined, undefined, visibleRange);
+            const { ticks, count, firstTickIndex } = createTicks(
+                p0,
+                p1,
+                step,
+                undefined,
+                undefined,
+                visibleRange,
+                this.renderDeadline
+            );
             const result: ScaleTickResult<number> = { ticks: ticks.map(this.pow), count, firstTickIndex };
             if (intervalIgnored) result.intervalIgnored = true;
             return result;
@@ -139,11 +148,13 @@ export class LogScale extends ContinuousScale<number> {
         p0 = Math.floor(p0) - 1;
         p1 = Math.round(p1) + 1;
 
+        const { renderDeadline } = this;
         const availableSpacing = findRangeExtent(this.range) / tickCount;
         let lastTickPosition = Infinity;
         for (let p = p0; p <= p1; p++) {
             const nextMagnitudeTickPosition = this.convert(this.pow(p + 1), { clamp: true });
             for (let k = 1; k < base; k++) {
+                if ((k & 1023) === 0) checkRenderDeadline(renderDeadline);
                 const q = isPositive ? k : base - k + 1;
                 const t = this.pow(p) * q;
                 const tickPosition = this.convert(t, { clamp: true });

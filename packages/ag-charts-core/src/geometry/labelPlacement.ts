@@ -27,6 +27,7 @@ import {
     labelTextAtShrinkRatio,
     resolveMinimumFontSize,
 } from '../text/textWrapper';
+import { type RenderDeadline, checkRenderDeadline } from '../time/renderDeadline';
 import type { Writeable } from '../types/global';
 import type { Point, SizedPoint } from '../types/scene';
 import type { FontOptions } from '../types/text';
@@ -2188,6 +2189,7 @@ function buildObstacleIndex(data: Map<string, SeriesLabels>, obstacleSource: Lab
  * A function is only called when some label will query the obstacle index.
  * @param paintOrder Each source's paint rank by source id, higher drawn over lower.
  * @param pixelRatio The ratio markers render at, so a custom shape is measured on the path rendering traces.
+ * @param renderDeadline The owning chart's render deadline; the solve throws once it passes.
  * @returns Placed labels for all series.
  */
 export function placeLabels(
@@ -2196,7 +2198,8 @@ export function placeLabels(
     padding = 5,
     obstacles: LabelObstacles = [],
     paintOrder?: ReadonlyMap<string, number>,
-    pixelRatio = 1
+    pixelRatio = 1,
+    renderDeadline?: RenderDeadline
 ) {
     const result: Map<string, PlacedLabel[]> = new Map();
     measuredText = undefined;
@@ -2245,6 +2248,7 @@ export function placeLabels(
                 // Series emit a datum per point; unlabelled points measure to an empty box. Skip them so
                 // they neither occupy a placement nor act as obstacles against labels that do have text.
                 if (isUnlabelled(d)) continue;
+                checkRenderDeadline(renderDeadline);
                 const obstacle = useIndex && d.obstacle !== false;
                 beginLabelTrade(obstacle ? tradeCandidateCount(d, defaults) : 0, resolves);
                 let placed = tryPlaceLabel(

@@ -23,6 +23,7 @@ import {
     Text,
     Transformable,
     TransformableText,
+    checkRenderDeadline,
     createBigIntTicks,
     hideCollidingRadialNumberLabels,
     isBetweenAngles,
@@ -256,6 +257,7 @@ export class RadialGaugeSeries
             usesPlacedLabels: true,
         });
 
+        this.scale.renderDeadline = moduleCtx.renderDeadline;
         this.animationState = createGaugeAnimationState(this, () => this.animateReadyResize());
 
         this.scaleGroup.pointerEvents = PointerEvents.None;
@@ -365,6 +367,7 @@ export class RadialGaugeSeries
         const tickData: RadialGaugeTickDatum[] = [];
 
         for (const [index, value] of ticks.entries()) {
+            checkRenderDeadline(scale.renderDeadline);
             let text: NormalisedTextOrSegments | undefined;
             if (label.formatter) {
                 text = formatWithContext(this.ctx, label.formatter, {

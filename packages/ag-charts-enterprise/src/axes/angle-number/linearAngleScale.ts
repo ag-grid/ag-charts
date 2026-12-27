@@ -36,7 +36,7 @@ export class LinearAngleScale extends LinearScale {
             const step = Math.abs(toNumber(interval));
             const availableRange = this.getPixelRange();
             if (!isDenseInterval((d1 - d0) / step, availableRange, this.logger)) {
-                const result = range(d0, d1, step);
+                const result = range(d0, d1, step, undefined, this.renderDeadline);
                 return { ticks: result.ticks, count: result.count };
             }
         }
@@ -49,7 +49,7 @@ export class LinearAngleScale extends LinearScale {
             step = LinearScale.getTickStep(d0, d1, ticks);
         }
 
-        const result = range(d0, d1, step);
+        const result = range(d0, d1, step, undefined, this.renderDeadline);
         return { ticks: result.ticks, count: result.count };
     }
 

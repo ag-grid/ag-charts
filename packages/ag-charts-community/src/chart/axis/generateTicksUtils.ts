@@ -10,6 +10,7 @@ import {
     type NormalisedTextOrSegments,
     OrdinalTimeScale,
     type OverflowStrategy,
+    type RenderDeadline,
     type ResolvedTextAlign,
     type Scale,
     ScaleAlignment,
@@ -19,6 +20,7 @@ import {
     type WrapOptions,
     buildDateFormatter,
     cachedTextMeasurer,
+    checkRenderDeadline,
     compareDates,
     countLines,
     createIdsGenerator,
@@ -320,6 +322,7 @@ export function formatTicks<S extends Scale<D, number, TickInterval<S>>, D>(
         let wrappedAny = false;
         let tickWrapped = false;
         const formatTick = (i: number, oneLine: boolean): TickDatum | undefined => {
+            checkRenderDeadline(scale.renderDeadline);
             const tick = rawTicks[i];
             const translation = scale.convert(tick, convertOptions) + halfBandwidth;
 
@@ -666,6 +669,7 @@ export function fitTickAtRotation<S extends Scale<D, number, TickInterval<S>>, D
     along: number,
     { fit, maxWidth = Infinity, wrapping }: { fit?: LabelFit; maxWidth?: number; wrapping?: TextWrap } = {}
 ): TickDatum {
+    checkRenderDeadline(options.scale.renderDeadline);
     const label = tick.labelStyle ?? options.label;
     const source = tick.fitSource ?? tick.tickLabel!;
     const capped = maxWidth < (label.maxWidth ?? Infinity) ? { ...label, maxWidth } : label;
@@ -903,7 +907,8 @@ export function timeIntervalMaxLabelSize(
     primaryLabel: ChartAxisLabel | undefined,
     domain: Date[],
     timeInterval: AgTimeInterval | AgTimeIntervalUnit,
-    fitOptions?: LabelFit
+    fitOptions?: LabelFit,
+    renderDeadline?: RenderDeadline
 ) {
     const specifier = labelSpecifier(label.format, timeInterval);
 
@@ -922,7 +927,7 @@ export function timeIntervalMaxLabelSize(
     const hierarchyRange =
         hierarchy == null
             ? undefined
-            : intervalRange(hierarchy, new Date(domain[0]), new Date(domain.at(-1)!), { extend: true });
+            : intervalRange(hierarchy, new Date(domain[0]), new Date(domain.at(-1)!), { extend: true, renderDeadline });
 
     const measurer = cachedTextMeasurer(label);
     // Without primary labels, the labels at hierarchy boundaries are secondary labels, fitted as the rest.
@@ -964,6 +969,7 @@ export function timeIntervalMaxLabelSize(
         const lineHeight = primaryLabel?.lineHeight ?? label.lineHeight;
         const primaryFont = lineHeight === label.lineHeight ? label : { ...label, lineHeight };
         for (const date of hierarchyRange) {
+            checkRenderDeadline(renderDeadline);
             const { width, height } = measureFitted(primaryLabelFormatter(date), primaryFont, primaryFitOptions);
 
             maxWidth = Math.max(maxWidth, width + xPadding);

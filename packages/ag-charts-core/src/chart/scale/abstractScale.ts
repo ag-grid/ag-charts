@@ -1,5 +1,6 @@
 import type { Logger } from '../../logging/logger';
 import { ambientLogger } from '../../logging/logger';
+import type { RenderDeadline } from '../../time/renderDeadline';
 import type {
     DomainWithMetadata,
     NormalizedDomain,
@@ -11,6 +12,7 @@ import type {
 
 export abstract class AbstractScale<D, R, I = number> implements Scale<D, R, I> {
     logger: Logger = ambientLogger;
+    renderDeadline: RenderDeadline | undefined = undefined;
 
     abstract readonly type: ScaleType;
     abstract readonly defaultTickCount: number;

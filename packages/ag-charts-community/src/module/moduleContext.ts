@@ -6,6 +6,7 @@ import {
     type Logger,
     type ModuleScope,
     type ReactiveState,
+    type RenderDeadline,
     type Scene,
 } from 'ag-charts-core';
 
@@ -66,6 +67,7 @@ export interface ChartRegistry {
     readonly callbackCache: CallbackCache;
     readonly logger: Logger;
     readonly moduleRegistry: ModuleScope;
+    readonly renderDeadline: RenderDeadline;
 
     readonly chartService: ChartService;
     readonly chartTypeOriginator: ChartTypeOriginator;

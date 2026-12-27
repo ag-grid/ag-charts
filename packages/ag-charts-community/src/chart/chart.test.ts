@@ -5,6 +5,7 @@ import {
     BBox,
     ChartAxisDirection,
     ChartUpdateType,
+    RENDER_DEADLINE,
     Rect,
     Sector,
     Selection,
@@ -18,6 +19,7 @@ import type {
     AgCartesianChartOptions,
     AgCartesianSeriesOptions,
     AgChartInstance,
+    AgChartOptions,
     AgChartValidationsOptions,
     AgDataTransaction,
     AgLineSeriesOptions,
@@ -35,7 +37,8 @@ import { BarSeries } from './series/cartesian/barSeries';
 import { LineSeries } from './series/cartesian/lineSeries';
 import { findAxis, getAxisLayoutState, getSeriesRect } from './test/axisAccessors';
 import { firePreSeriesUpdate, waitForUpdateQueueDrain } from './test/chartAccessors';
-import { getSeriesAt, getSeriesContextNodeData } from './test/seriesAccessors';
+import { getSeriesAt, getSeriesContextNodeData, setAgChartsDebug } from './test/seriesAccessors';
+import { setupSkippableClock } from './test/skippableClock';
 import {
     MIN_TOOLTIP_HIDE_DELAY,
     captureUncaught,
@@ -2395,6 +2398,278 @@ describe('Chart destroy() / performUpdate() race condition', () => {
         'does not throw TypeError when destroy() races with a %s series update',
         testDestroyRace
     );
+});
+
+describe('render deadline', () => {
+    setupMockConsole();
+    setupMockCanvas();
+    const skipTime = setupSkippableClock();
+
+    const deadlineMs = 2000;
+    const proxies: { destroy(): void }[] = [];
+
+    afterEach(() => {
+        for (const proxy of proxies.splice(0)) {
+            proxy.destroy();
+        }
+    });
+
+    function slowFormatter() {
+        return vi.fn(({ value }: { value: unknown }) => {
+            skipTime(deadlineMs / 80);
+            return String(value);
+        });
+    }
+
+    function slowItemStyler() {
+        return vi.fn(() => {
+            skipTime(deadlineMs);
+            return undefined;
+        });
+    }
+
+    /** Tags `options`, for a create or an update, with a deadline `remainingMs` from now. */
+    function withDeadline<T extends object>(options: T, remainingMs: number | undefined): T {
+        return remainingMs == null ? options : { ...options, [RENDER_DEADLINE]: performance.now() + remainingMs };
+    }
+
+    function chartOptions(
+        formatter?: ReturnType<typeof slowFormatter>,
+        series?: Partial<AgBarSeriesOptions>
+    ): AgCartesianChartOptions {
+        return prepareTestOptions(
+            {
+                data: Array.from({ length: formatter ? 400 : 3 }, (_, i) => ({ x: `c${i}`, y: i })),
+                series: [{ type: 'bar', xKey: 'x', yKey: 'y', ...series }],
+                axes: { x: { type: 'category', label: { formatter } }, y: { type: 'number' } },
+            },
+            document.body.appendChild(document.createElement('div'))
+        );
+    }
+
+    function createWith(options: AgChartOptions, remainingMs?: number): AgChartInstance {
+        const proxy = AgCharts.create(withDeadline(options, remainingMs));
+        proxies.push(proxy);
+        return proxy;
+    }
+
+    function create(remainingMs: number | undefined, formatter?: ReturnType<typeof slowFormatter>) {
+        const options = chartOptions(formatter);
+        return { proxy: createWith(options, remainingMs), container: options.container! };
+    }
+
+    const imageOf = (proxy: AgChartInstance) => deproxy(proxy).getCanvasDataURL();
+
+    const hasRendered = (container: HTMLElement) => container.querySelector('[data-scene-renders]') != null;
+
+    it.each([
+        { other: 'a long deadline', otherMs: 60_000, shortFirst: true },
+        { other: 'a long deadline', otherMs: 60_000, shortFirst: false },
+        { other: 'no deadline', otherMs: undefined, shortFirst: true },
+        { other: 'no deadline', otherMs: undefined, shortFirst: false },
+    ])(
+        'rejects only the chart whose deadline passed, beside one with $other (short first: $shortFirst)',
+        async ({ otherMs, shortFirst }) => {
+            const formatter = slowFormatter();
+            const before = shortFirst ? undefined : create(otherMs);
+            const short = create(deadlineMs, formatter);
+            const other = before ?? create(otherMs);
+
+            await Promise.all([
+                expect(short.proxy.waitForUpdate()).rejects.toThrow('Render deadline exceeded'),
+                expect(other.proxy.waitForUpdate()).resolves.toBeUndefined(),
+            ]);
+
+            expect(formatter.mock.calls.length).toBeLessThan(100);
+            expect(hasRendered(short.container)).toBe(false);
+            expect(hasRendered(other.container)).toBe(true);
+        }
+    );
+
+    it('stops at the next update stage when no loop inside a stage checks it', async () => {
+        const itemStyler = slowItemStyler();
+        const options = chartOptions(undefined, { itemStyler });
+
+        await expect(createWith(options, deadlineMs).waitForUpdate()).rejects.toThrow('Render deadline exceeded');
+
+        expect(itemStyler).toHaveBeenCalled();
+        expect(hasRendered(options.container!)).toBe(false);
+    });
+
+    it('applies in development mode, where the options are cloned', async () => {
+        const restoreDebug = setAgChartsDebug('dev');
+        try {
+            await expect(create(deadlineMs, slowFormatter()).proxy.waitForUpdate()).rejects.toThrow(
+                'Render deadline exceeded'
+            );
+        } finally {
+            restoreDebug();
+        }
+    });
+
+    describe('an update after one that timed out', () => {
+        // Each times out in a different stage: while laying out the axes, and while updating the series.
+        const slowCallbacks: [string, Mock, (callback: Mock) => AgCartesianChartOptions][] = [
+            ['layout', slowFormatter(), (formatter) => chartOptions(formatter)],
+            ['the series update', slowItemStyler(), (itemStyler) => chartOptions(undefined, { itemStyler })],
+        ];
+        const nextOptions = (container: HTMLElement | null | undefined): AgCartesianChartOptions => ({
+            ...chartOptions(undefined, { label: { enabled: true } }),
+            title: { text: 'Next' },
+            container,
+        });
+
+        async function expectSameAsFresh(proxy: AgChartInstance) {
+            const image = imageOf(proxy);
+            const fresh = createWith(nextOptions(document.body.appendChild(document.createElement('div'))));
+            await fresh.waitForUpdate();
+            expect(image).toBe(imageOf(fresh));
+        }
+
+        describe.each(slowCallbacks)('in %s', (_stage, callback, slowOptions) => {
+            it.each([
+                ['none', undefined],
+                ['a new deadline', 60_000],
+            ])('renders as a fresh chart does, given %s', async (_name, nextDeadlineMs) => {
+                callback.mockClear();
+                const options = slowOptions(callback);
+                const proxy = createWith(options, deadlineMs);
+                await expect(proxy.waitForUpdate()).rejects.toThrow('Render deadline exceeded');
+                expect(callback).toHaveBeenCalled();
+
+                await proxy.update(withDeadline(nextOptions(options.container), nextDeadlineMs));
+
+                await expectSameAsFresh(proxy);
+            });
+        });
+
+        it('redoes the work that was lost, when it asks for only a repaint', async () => {
+            const options = nextOptions(document.body.appendChild(document.createElement('div')));
+            const proxy = createWith(chartOptions());
+            await proxy.waitForUpdate();
+            await expect(proxy.update(withDeadline(options, 0))).rejects.toThrow('Render deadline exceeded');
+
+            deproxy(proxy).update(ChartUpdateType.SCENE_RENDER);
+            await proxy.waitForUpdate();
+
+            await expectSameAsFresh(proxy);
+        });
+    });
+
+    it('rejects the caller of the update that timed out, not of one queued behind it', async () => {
+        let queued: Promise<void> | undefined;
+        const formatter = slowFormatter();
+        const { proxy, container } = create(deadlineMs, formatter);
+        formatter.mockImplementationOnce(() => {
+            queued = proxy.update({ ...chartOptions(), container });
+            return '';
+        });
+
+        await expect(proxy.waitForUpdate()).rejects.toThrow('Render deadline exceeded');
+        expect(queued).toBeDefined();
+        await expect(queued).resolves.toBeUndefined();
+        await expect(proxy.waitForUpdate()).resolves.toBeUndefined();
+    });
+
+    it('keeps rejecting for a timed-out update until there is another', async () => {
+        const { proxy } = create(0);
+        await expect(proxy.waitForUpdate()).rejects.toThrow('Render deadline exceeded');
+        await expect(proxy.waitForUpdate()).rejects.toThrow('Render deadline exceeded');
+
+        await expect(proxy.applyTransaction({ add: [{ x: 'new', y: 1 }] })).resolves.toBeUndefined();
+        await expect(proxy.waitForUpdate()).resolves.toBeUndefined();
+    });
+
+    it('does not reach the work that follows an update that met its deadline', async () => {
+        const { proxy } = create(deadlineMs);
+        await proxy.waitForUpdate();
+        skipTime(deadlineMs);
+
+        await expect(proxy.applyTransaction({ add: [{ x: 'new', y: 1 }] })).resolves.toBeUndefined();
+        await expect(proxy.updateDelta({ title: { text: 'Later' } })).resolves.toBeUndefined();
+    });
+
+    it('gives the redo passes of an update no more time, and does not count them against the next one', async () => {
+        const maxRedoPasses = 3;
+        const threePassesMs = 6000;
+        let passes = 0;
+        let isTimingOut = true;
+        const itemStyler = () => {
+            passes++;
+            if (isTimingOut) skipTime(threePassesMs / 2.5);
+            if (isTimingOut || passes <= maxRedoPasses) deproxy(proxy).update(ChartUpdateType.FULL);
+            return undefined;
+        };
+        const options = chartOptions(undefined, { itemStyler });
+        options.data = options.data!.slice(0, 1);
+        const proxy = createWith(options, threePassesMs);
+        const onComplete = vi.fn();
+        deproxy(proxy).ctx.eventsHub.on('update:settled', ({ wasShortcut }) => {
+            if (!wasShortcut) onComplete();
+        });
+
+        await expect(proxy.waitForUpdate()).rejects.toThrow('Render deadline exceeded');
+        await waitForUpdateQueueDrain(proxy);
+        expect(passes).toBeGreaterThan(1);
+        expect(onComplete).not.toHaveBeenCalled();
+        expect(options.container!.querySelector('[data-update-pending="false"]')).not.toBeNull();
+
+        // One redo pass more would log a warning, which fails the test.
+        isTimingOut = false;
+        passes = 0;
+        await proxy.update({ ...options, title: { text: 'Next' } });
+        expect(passes).toBe(maxRedoPasses + 1);
+    });
+
+    describe('given to an update', () => {
+        it.each<[string, (proxy: AgChartInstance, options: AgCartesianChartOptions) => Promise<void>]>([
+            ['update()', (proxy, options) => proxy.update(withDeadline(options, deadlineMs))],
+            ['updateDelta()', (proxy, { data, axes }) => proxy.updateDelta(withDeadline({ data, axes }, deadlineMs))],
+        ])('reaches the axes the chart already has, through %s', async (_name, update) => {
+            const { proxy, container } = create(undefined);
+            await proxy.waitForUpdate();
+            const axis = findAxis(proxy, 'x');
+            const formatter = slowFormatter();
+
+            await expect(update(proxy, { ...chartOptions(formatter), container })).rejects.toThrow(
+                'Render deadline exceeded'
+            );
+
+            expect(findAxis(proxy, 'x')).toBe(axis);
+            expect(formatter.mock.calls.length).toBeLessThan(100);
+        });
+
+        it('reaches the chart built for a new chart type', async () => {
+            const { proxy, container } = create(undefined);
+            await proxy.waitForUpdate();
+            const itemStyler = slowItemStyler();
+            const pie: AgChartOptions = {
+                data: [{ y: 1 }, { y: 2 }],
+                series: [{ type: 'pie', angleKey: 'y', itemStyler }],
+                container,
+            };
+
+            await expect(proxy.update(withDeadline(pie, deadlineMs))).rejects.toThrow('Render deadline exceeded');
+            expect(itemStyler).toHaveBeenCalled();
+        });
+    });
+
+    it('is not carried over by a pooled chart', async () => {
+        const createSparkline = (remainingMs?: number) => {
+            const container = document.body.appendChild(document.createElement('div'));
+            return AgCharts.__createSparkline(withDeadline({ type: 'line', data: [1, 3, 2], container }, remainingMs));
+        };
+        const timedOut = createSparkline(0);
+        const pooled = deproxy(timedOut);
+        await expect(timedOut.waitForUpdate()).rejects.toThrow('Render deadline exceeded');
+        timedOut.destroy();
+
+        const reused = createSparkline();
+        proxies.push(reused);
+
+        expect(deproxy(reused)).toBe(pooled);
+        await expect(reused.waitForUpdate()).resolves.toBeUndefined();
+    });
 });
 
 describe('validations.throwOn — runtime errors', () => {

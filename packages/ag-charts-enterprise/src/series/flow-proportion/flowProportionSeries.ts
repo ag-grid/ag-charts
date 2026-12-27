@@ -189,7 +189,8 @@ export abstract class FlowProportionSeries<
             'standalone',
             dataController.suppressFieldDotNotation,
             this.ctx.eventsHub,
-            this.ctx.logger
+            this.ctx.logger,
+            this.ctx.renderDeadline
         );
         const nodesDataModelPromise =
             nodes == null || idKey == null
@@ -437,7 +438,8 @@ export abstract class FlowProportionSeries<
             nodesById.values(),
             baseLinks,
             includeCircularReferences,
-            this.ctx.logger
+            this.ctx.logger,
+            this.ctx.renderDeadline
         );
 
         for (const node of nodeGraph.values()) {

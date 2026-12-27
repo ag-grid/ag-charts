@@ -1,4 +1,4 @@
-import type { Logger } from 'ag-charts-core';
+import type { Logger, RenderDeadline } from 'ag-charts-core';
 import { testLogger } from 'ag-charts-test';
 
 import {
@@ -207,7 +207,8 @@ export function extractGroupValues(data: GroupedData<unknown>, groupIndex?: numb
 // Fixture factories
 export function createDataModel<Grouped extends boolean | undefined = undefined>(
     opts: DataModelOptions<any, Grouped>,
-    logger: Logger = testLogger
+    logger: Logger = testLogger,
+    renderDeadline?: RenderDeadline
 ) {
-    return new DataModel<any, any, Grouped>(opts, logger);
+    return new DataModel<any, any, Grouped>(opts, logger, undefined, undefined, undefined, renderDeadline);
 }
