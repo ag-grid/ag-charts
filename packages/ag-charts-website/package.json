@@ -29,7 +29,7 @@
     "ag-grid-community": "~36.2.0",
     "ag-grid-enterprise": "~36.2.0",
     "ag-grid-react": "~36.2.0",
-    "ag-stack": "~36.2.0",
+    "ag-stack": "~36.3.0",
     "algoliasearch": "^5.60.0",
     "astro": "7.4.2",
     "cheerio": "^1.2.0",
