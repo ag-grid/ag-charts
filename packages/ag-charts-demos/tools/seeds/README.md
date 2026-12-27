@@ -144,8 +144,9 @@ The rules that follow from that:
 - **A release tag is exported as tagged.** The tagged commit's seeds pin `X.Y.Z` (`pinSource`
   `release`), so they are not rewritten. The export names the ref it was made for, so the tag lands
   on a commit on top of the mirror's `bX.Y.Z` (the branch holds the rewritten seeds, and its own push
-  can run after the tag's). The tag run never moves `bX.Y.Z`, and a mirror tag that already holds
-  different content fails the run.
+  can run after the tag's). The tag run fast-forwards `bX.Y.Z` to the tagged commit in the same
+  push, so the tag is on a branch, and the branch's next sync builds on top of it. A mirror tag that
+  already holds different content fails the run.
 - **A release pin carried in by a merge-back is not rewritten.** Where ag-charts `latest` carries an
   `X.Y.Z` pin from a merge-back (see below), its seeds are `release` seeds, so `staging` installs
   that release from npm instead of the build until the next beta bump restores `latest`.
