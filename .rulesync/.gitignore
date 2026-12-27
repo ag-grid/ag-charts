@@ -13,6 +13,7 @@ mcp.json
 !/skills/module-definitions/
 !/skills/port-showcases/
 !/skills/charts-team-sync/
+!/skills/good-tests/
 
 # Plugin-delivered agents — all agents live in plugins
 /subagents/*.md
