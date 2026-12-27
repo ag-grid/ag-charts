@@ -390,6 +390,8 @@ export class BarSeries extends AbstractBarSeries<BarSeriesTypes> {
 
     override connectsToYAxis = true;
 
+    protected override readonly extendsRangeOnAppend = true;
+
     private readonly aggregationManager = new AggregationManager<BarSeriesDataAggregationFilter>();
 
     private nodeDatumContext: BarSeriesNodeDatumContext | undefined = undefined;

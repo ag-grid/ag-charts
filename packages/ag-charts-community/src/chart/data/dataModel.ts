@@ -368,9 +368,10 @@ export class DataModel<
         scope: ScopeProvider,
         searchIds: string[],
         [i0, i1]: [number, number],
-        processedData: ProcessedData<K>
+        processedData: ProcessedData<K>,
+        extendOnAppend = false
     ): [number, number] {
-        return this.resolvers.getDomainBetweenRange(scope, searchIds, [i0, i1], processedData);
+        return this.resolvers.getDomainBetweenRange(scope, searchIds, [i0, i1], processedData, extendOnAppend);
     }
 
     getKeySortOrder(scope: ScopeProvider, searchId: string, processedData: ProcessedData<K>): SortOrder {

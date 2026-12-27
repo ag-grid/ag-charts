@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import { testLogger } from 'ag-charts-test';
 
@@ -12,6 +12,7 @@ import {
     categoryKeyAllowNull,
     createDataModel,
     dataSetSources,
+    dataSetsByScope,
     rangeKey,
     scopedValue,
     sum,
@@ -740,6 +741,142 @@ describe('DataModel', () => {
                 expect(reprocessed.domain.values[0]).toEqual([10, 1000]); // seriesA range (valueA)
                 expect(reprocessed.domain.values[1]).toEqual([5, 500]); // seriesB range (valueB)
             });
+        });
+    });
+
+    describe('y range of the rows in view', () => {
+        interface Row {
+            x: number;
+            y: number;
+        }
+
+        /** A y value that a series can look up by the id `y`. */
+        const yValue = (scope: string) => ({ ...scopedValue(scope, 'y'), idsMap: new Map([[scope, new Set(['y'])]]) });
+
+        /** Reads the y range once before returning, as a zoomed chart does, so that later reads start from a built lookup. */
+        function processRows(rows: Row[], extendOnAppend = true) {
+            const dataModel = createDataModel({ props: [rangeKey('x'), yValue('test')] });
+            const { dataSet, sources } = dataSetSources(rows);
+            const processedData = dataModel.processData(sources)!;
+            const yRange = (from: number, to: number) => [
+                ...dataModel.getDomainBetweenRange({ id: 'test' }, ['y'], [from, to], processedData, extendOnAppend),
+            ];
+            yRange(1, 2);
+            return { dataSet, yRange, reprocess: () => dataModel.reprocessData(processedData, undefined, undefined) };
+        }
+
+        let rows: Row[];
+        beforeEach(() => {
+            rows = [
+                { x: 1, y: 10 },
+                { x: 2, y: 20 },
+                { x: 3, y: 30 },
+                { x: 4, y: 40 },
+                { x: 5, y: 50 },
+            ];
+        });
+
+        it('includes a row added at the end', () => {
+            const { dataSet, yRange, reprocess } = processRows(rows);
+
+            dataSet.addTransaction({ add: [{ x: 6, y: 90 }] });
+            reprocess();
+
+            expect(yRange(1, 6)).toEqual([20, 90]);
+            expect(yRange(1, 5)).toEqual([20, 50]);
+        });
+
+        it('includes a row added at the end when the lookup is not extended', () => {
+            const { dataSet, yRange, reprocess } = processRows(rows, false);
+
+            dataSet.addTransaction({ add: [{ x: 6, y: 90 }] });
+            reprocess();
+
+            expect(yRange(1, 6)).toEqual([20, 90]);
+        });
+
+        it('includes rows added at the end by two updates', () => {
+            const { dataSet, yRange, reprocess } = processRows(rows);
+
+            dataSet.addTransaction({ add: [{ x: 6, y: 90 }] });
+            reprocess();
+            dataSet.addTransaction({ add: [{ x: 7, y: -5 }] });
+            reprocess();
+
+            expect(yRange(1, 7)).toEqual([-5, 90]);
+        });
+
+        it('follows a row whose value is edited', () => {
+            const { dataSet, yRange, reprocess } = processRows(rows);
+
+            rows[2].y = 300;
+            dataSet.addTransaction({ update: [rows[2]] });
+            reprocess();
+
+            expect(yRange(1, 4)).toEqual([20, 300]);
+        });
+
+        it('follows an edit that comes with a row added at the end', () => {
+            const { dataSet, yRange, reprocess } = processRows(rows);
+
+            rows[2].y = 300;
+            dataSet.addTransaction({ update: [rows[2]], add: [{ x: 6, y: 90 }] });
+            reprocess();
+
+            expect(yRange(1, 6)).toEqual([20, 300]);
+        });
+
+        it('follows an edit when the next update only adds a row', () => {
+            const { dataSet, yRange, reprocess } = processRows(rows);
+
+            rows[2].y = 300;
+            dataSet.addTransaction({ update: [rows[2]] });
+            reprocess();
+            dataSet.addTransaction({ add: [{ x: 6, y: 90 }] });
+            reprocess();
+
+            expect(yRange(1, 6)).toEqual([20, 300]);
+        });
+
+        it('moves with a row added at the front', () => {
+            const { dataSet, yRange, reprocess } = processRows(rows);
+
+            dataSet.addTransaction({ add: [{ x: 0, y: 5 }], addIndex: 0 });
+            reprocess();
+
+            expect(yRange(1, 3)).toEqual([10, 20]);
+        });
+
+        it('moves with a rolling window', () => {
+            const { dataSet, yRange, reprocess } = processRows(rows);
+
+            dataSet.addTransaction({ remove: [rows[0]], add: [{ x: 6, y: 90 }] });
+            reprocess();
+
+            expect(yRange(1, 3)).toEqual([30, 40]);
+        });
+
+        it('follows an edit to one series while another only gains a row', () => {
+            const dataModel = createDataModel({
+                props: [{ ...rangeKey('x'), scopes: ['first', 'second'] }, yValue('first'), yValue('second')],
+            });
+            const secondRows = [
+                { x: 1, y: 1 },
+                { x: 2, y: 2 },
+                { x: 3, y: 3 },
+            ];
+            const sources = dataSetsByScope({ first: rows, second: secondRows });
+            const processedData = dataModel.processData(sources)!;
+            const secondRange = () =>
+                dataModel.getDomainBetweenRange({ id: 'second' }, ['y'], [1, 3], processedData, true);
+            expect(secondRange()).toEqual([2, 3]);
+
+            sources.get('first')!.addTransaction({ add: [{ x: 6, y: 90 }] });
+            secondRows[1].y = 200;
+            sources.get('second')!.addTransaction({ update: [secondRows[1]] });
+            dataModel.reprocessData(processedData, undefined, undefined);
+
+            expect(secondRange()).toEqual([3, 200]);
         });
     });
 

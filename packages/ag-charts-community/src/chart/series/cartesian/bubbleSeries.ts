@@ -443,6 +443,8 @@ export abstract class BubbleScatterSeries<
     }
 
     private marker!: BubbleScatterMarkerOptions;
+    protected override readonly extendsRangeOnAppend = true;
+
     private markerDirty = true;
 
     protected override syncOptionDerivedState(optionsDiff: DeepPartial<NormalisedSeriesOptions<TOptions>> | undefined) {

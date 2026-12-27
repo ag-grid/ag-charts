@@ -70,6 +70,16 @@ export function isAppendOnly(indexMap: IndexTransformationMap): boolean {
 }
 
 /**
+ * Check that every original row kept both its index and its values.
+ *
+ * Unlike {@link isAppendOnly}, this rejects updates and rows inserted between the original rows.
+ */
+export function leavesOriginalRowsUntouched(indexMap: IndexTransformationMap): boolean {
+    // Every removal, prepend and insertion has a splice operation before the end of the original rows.
+    return indexMap.updatedIndices.size === 0 && indexMap.spliceOps.every((op) => op.index >= indexMap.originalLength);
+}
+
+/**
  * Check if the change is prepend-only (no appends, no removals).
  *
  * **Optimization:** Prepend-only operations shift ALL existing items by a fixed offset,

@@ -25,6 +25,63 @@ describeSingleValueAggregation('Line', {
 describe('computeLineAggregation', () => {
     const computeLine = (yValues: unknown[]) => computeOverIndices(computeLineAggregation, yValues);
 
+    describe('rows listed for a level', () => {
+        const options = { xNeedsValueOf: false, yNeedsValueOf: false, targetRange: 64 };
+        const domain: [number, number] = [0, 100];
+
+        // Each group of 400 rows falls into a bucket of its own, 0.4 wide in x.
+        const groupOfRows = (x: number) => generate(400, (i) => x + i / 1000);
+
+        // Flat at 5, apart from a high at 100, 700 and 1000 and a low at 250 and 500.
+        const createYValues = () => {
+            const yValues = generate(1200, () => 5);
+            yValues[100] = 9;
+            yValues[250] = 1;
+            yValues[500] = 1;
+            yValues[700] = 9;
+            yValues[1000] = 7;
+            return yValues;
+        };
+
+        it('should be the first, highest, lowest and last row of each bucket', () => {
+            const xValues = [...groupOfRows(0), ...groupOfRows(50), ...groupOfRows(99)];
+
+            const [level] = computeLineAggregation(domain, xValues, createYValues(), options)!;
+
+            expect(Array.from(level.indices)).toEqual([0, 100, 250, 399, 400, 500, 700, 799, 800, 1000, 1199]);
+        });
+
+        it('should be in row order when x is out of order', () => {
+            const xValues = [...groupOfRows(99), ...groupOfRows(0), ...groupOfRows(50)];
+
+            const [level] = computeLineAggregation(domain, xValues, createYValues(), options)!;
+
+            expect(Array.from(level.indices)).toEqual([0, 100, 250, 399, 400, 500, 700, 799, 800, 1000, 1199]);
+        });
+
+        it('should replace an earlier list of the same length', () => {
+            const xValues = [...groupOfRows(0), ...groupOfRows(50), ...groupOfRows(99)];
+            const existingFilters = computeLineAggregation(domain, xValues, createYValues(), options)!;
+            const yValues = createYValues();
+            yValues[100] = 5;
+            yValues[101] = 9;
+
+            const [level] = computeLineAggregation(domain, xValues, yValues, { ...options, existingFilters })!;
+
+            expect(Array.from(level.indices)).toEqual([0, 101, 250, 399, 400, 500, 700, 799, 800, 1000, 1199]);
+        });
+
+        it('should leave out a row that rounding stored in the bucket before its own', () => {
+            // With 64 buckets over [0, 98], x = 49 is the start of bucket 32, but scaling rounds it down into bucket 31.
+            const xValues = [...generate(400, () => 0), ...generate(400, () => 48.9), 49, ...generate(400, () => 98)];
+            const yValues = generate(1201, () => 5);
+
+            const [level] = computeLineAggregation([0, 98], xValues, yValues, options)!;
+
+            expect(Array.from(level.indices)).toEqual([0, 400, 801]);
+        });
+    });
+
     describe('multi-level filter generation', () => {
         it('should have fewer indices in coarser levels', () => {
             const result = computeLine(generate(10000, (i) => Math.sin(i / 10)));

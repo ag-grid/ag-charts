@@ -226,6 +226,8 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
 
     override connectsToYAxis = true;
 
+    protected override readonly extendsRangeOnAppend = true;
+
     private readonly aggregationManager = new AggregationManager<AreaSeriesDataAggregationFilter>();
     public nodeDatumContext: AreaSeriesCreateNodeDatumContext | undefined = undefined;
     private markerDrawMode: MarkerDrawMode = { needsNodeData: false, hideWithSize0: false };
