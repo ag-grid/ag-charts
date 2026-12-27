@@ -240,13 +240,6 @@ const KNOWN_DEFECTS: KnownDefect[] = [
         skipC15Update: true,
     },
     {
-        reference: 'AG-19819',
-        defect: 'with category x values, one missing x makes the x axis a time axis, so every datum is dropped as an unsupported time value',
-        seriesTypes: ['candlestick', 'hlc', 'ohlc'],
-        rows: ['position key'],
-        checks: ['other warnings', 'warning id', 'nodes', 'dropped', 'pixels'],
-    },
-    {
         reference: 'AG-19821',
         defect: 'a datum with any invalid y is kept',
         seriesTypes: ['waterfall'],
