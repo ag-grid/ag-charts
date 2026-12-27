@@ -2034,9 +2034,10 @@ const liveSceneAccessor: SceneNodeAccessor<Node<any>> = {
  * Walks every series content/label group and every axis/grid group, reading the animatable properties
  * of each shape node into a map keyed by a stable, human-readable node path such as
  * `series[0]/rect[B]` or `axis[left]/text[100]`. Keys are assigned on first sight and pinned to the
- * node INSTANCE (via WeakMap), so a node keeps its key across frames even if its datum mutates;
- * colliding names are disambiguated with a `#n` suffix. The walk itself is shared with the serialised
- * e2e capture ({@link sampleSerializedRoots}) so both produce identical keys and geometry.
+ * node INSTANCE (via WeakMap), so a node keeps its key across frames even if its datum mutates, except
+ * a marker, which is keyed by the datum it currently shows; colliding names are disambiguated with a
+ * `#n` suffix. The walk itself is shared with the serialised e2e capture ({@link sampleSerializedRoots})
+ * so both produce identical keys and geometry.
  *
  * Sampling the whole scene (rather than hand-picking nodes) is what lets {@link expectSceneTrajectory}
  * default every unnamed node to "must not move" — the class of regression (axis wobble, label flicker,

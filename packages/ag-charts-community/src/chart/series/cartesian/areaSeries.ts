@@ -1393,13 +1393,7 @@ export class AreaSeries extends PlacedLabelCartesianSeries<AreaSeriesTypes> {
     }) {
         const { datumSelection, nodeData } = opts;
         const { markerDrawMode, markerDirty } = this;
-        return updateLineAreaMarkerSelection(
-            datumSelection,
-            nodeData,
-            markerDrawMode,
-            markerDirty,
-            this.processedData!
-        );
+        return updateLineAreaMarkerSelection(datumSelection, nodeData, markerDrawMode, markerDirty);
     }
 
     private itemStylerInputs() {

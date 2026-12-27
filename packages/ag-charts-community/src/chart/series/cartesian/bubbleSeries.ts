@@ -60,7 +60,6 @@ import {
     stampRestingMarker,
     toArray,
     toNumber,
-    toPlainText,
     upsertNodeDatum,
     withoutCasts,
 } from 'ag-charts-core';
@@ -87,7 +86,7 @@ import type { ChartRegistry } from '../../../module/moduleContext';
 import type { ChartAxis } from '../../chartAxis';
 import type { DataController } from '../../data/dataController';
 import { DataModel, type ProcessedData, fixNumericExtent } from '../../data/dataModel';
-import { createDatumId, processedDataIsAnimatable, valueProperty } from '../../data/processors';
+import { valueProperty } from '../../data/processors';
 import {
     expandPlacementLabelBoxExtent,
     placedLabelTextOffset,
@@ -1279,19 +1278,8 @@ export abstract class BubbleScatterSeries<
             datumSelection.cleanup();
         }
 
-        // Skip datum ID computation when animation is not supported (large datasets)
-        if (!processedDataIsAnimatable(this.processedData!)) {
-            // Optimised update path, no need to match nodes by id.
-            return datumSelection.update(nodeData);
-        }
-
-        const { sizeKey } = this.options;
-        let getId: ((datum: BubbleScatterNodeDatum) => string) | undefined;
-        if (sizeKey != null) {
-            getId = (datum) =>
-                createDatumId(datum.xValue, datum.yValue, datum.sizeValue, toPlainText(datum.label.text));
-        }
-        return datumSelection.update(nodeData, undefined, getId);
+        // Matched by index, so the draw order always follows the data order.
+        return datumSelection.update(nodeData);
     }
 
     private static readonly computeNoStylerMarkerTemplate: BubbleNoStylerCompute = (

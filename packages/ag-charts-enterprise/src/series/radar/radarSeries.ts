@@ -61,8 +61,6 @@ const {
     Marker,
     updateLabelNode,
     getMarkerStyles,
-    createDatumId,
-    processedDataIsAnimatable,
 } = _ModuleSupport;
 
 interface RadarNodeDatum extends _ModuleSupport.DataModelSeriesNodeDatum {
@@ -414,11 +412,8 @@ export abstract class RadarSeries<
         this.markerNodesPickable = markerDrawMode.needsNodeData && !markerDrawMode.hideWithSize0;
 
         const data = markerDrawMode.needsNodeData ? this.nodeData : [];
-        if (this.processedData && processedDataIsAnimatable(this.processedData)) {
-            this.itemSelection.update(data, undefined, (datum) => createDatumId(datum.angleValue));
-        } else {
-            this.itemSelection.update(data);
-        }
+        // Matched by index, so the draw order always follows the data order.
+        this.itemSelection.update(data);
     }
 
     protected updateHighlightSelection() {
