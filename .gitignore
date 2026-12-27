@@ -157,3 +157,6 @@ __scene_snapshots__/
 
 # AI Workflow: the pipeline stub npm-installs @ag-grid/dev-prompts here.
 /.ag-dev-prompts/
+
+# Package guides for coding agents, overlaid on the package at pack time (tools/package/with-static-overlay.sh).
+!packages/**/static/AGENTS.md

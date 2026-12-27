@@ -1,5 +1,7 @@
 node_modules
 src
+# Overlaid on the package root at pack time (tools/package/with-static-overlay.sh); only its contents ship.
+/static/
 .gitignore
 .npmignore
 .prettierrc
