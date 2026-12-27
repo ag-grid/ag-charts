@@ -1,4 +1,4 @@
-import { AgCharts, ModuleRegistry, VERSION, _Theme } from 'ag-charts-community';
+import { AgCharts, AgChartsCommunityModule, ModuleRegistry, VERSION, _Theme } from 'ag-charts-community';
 import type { IntegratedModule } from 'ag-charts-types';
 
 import { LicenseManager as RealLicenseManager } from '../license/licenseManager';
@@ -13,7 +13,7 @@ export const LicenseManager = {
 export const AgChartsEnterpriseModule: IntegratedModule = {
     VERSION,
     _Theme,
-    create: AgCharts.create.bind(AgCharts),
+    create: AgChartsCommunityModule.create,
     createSparkline: AgCharts.__createSparkline.bind(AgCharts),
     setup: () => {
         ModuleRegistry.setRegistryMode(ModuleRegistry.RegistryMode.Integrated);

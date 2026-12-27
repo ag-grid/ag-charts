@@ -24,6 +24,7 @@ import {
     setupMockConsole,
     waitForChartStability,
 } from '../chart/test/utils';
+import { IntegratedModeModule } from '../module-bundles/integratedModeModule';
 import { CategoryAxisModule } from './axis-modules/categoryAxisModule';
 import { NumberAxisModule } from './axis-modules/numberAxisModule';
 import { ChartOptions } from './optionsModule';
@@ -126,6 +127,17 @@ describe('instance modules', () => {
             ModuleRegistry.registerModules(LINE_MODULES);
 
             processOptions(BAR_CHART);
+
+            const [message] = takeConsoleMessages('error');
+            expect(message).toContain('ModuleRegistry.registerModules([');
+            expect(message).not.toContain('AgCharts.create(options, {');
+        });
+
+        it('keeps the global registry snippet for Integrated Charts', () => {
+            ModuleRegistry.setRegistryMode(ModuleRegistry.RegistryMode.Integrated);
+            ModuleRegistry.registerModules(LINE_MODULES);
+
+            processOptions(BAR_CHART, [IntegratedModeModule]);
 
             const [message] = takeConsoleMessages('error');
             expect(message).toContain('ModuleRegistry.registerModules([');

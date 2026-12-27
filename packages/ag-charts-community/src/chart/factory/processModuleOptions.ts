@@ -219,7 +219,8 @@ export function processModuleOptions<T extends Partial<AgChartOptions>>(
             missingModules,
             missingOptions,
             installationReferenceUrl,
-            !ModuleRegistry.isGlobalScope(moduleRegistry)
+            // Integrated Charts gives every chart its own scope, but the app registers modules globally.
+            !ModuleRegistry.isIntegrated() && !ModuleRegistry.isGlobalScope(moduleRegistry)
         );
         logger.errorOnce(message);
     }
