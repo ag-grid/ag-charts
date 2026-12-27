@@ -2986,4 +2986,16 @@ ignore:
             Used in build & dev - not included in final production build
         expires: '2027-03-02T00:00:00.000Z'
         created: 2026-12-20T01:36:13.430Z
+  SNYK-JS-IMAGESIZE-24636134:
+    - 'ng-packagr@21.2.7 > less@4.2.0 > image-size@0.5.5':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-27T01:38:13.186Z
+  SNYK-JS-IMAGESIZE-24636136:
+    - 'ng-packagr@21.2.7 > less@4.2.0 > image-size@0.5.5':
+        reason: >-
+            Used in build & dev - not included in final production build
+        expires: '2027-03-02T00:00:00.000Z'
+        created: 2026-12-27T01:38:13.186Z
 patch: {}
