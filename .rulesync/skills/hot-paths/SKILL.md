@@ -110,9 +110,9 @@ State the frequency, then the cost, then the evidence. A hot-path finding that s
 attention without directing it.
 
 > **P1 — Per-datum allocation in `barSeries.createNodeData()`**
-> `barSeries.ts:412` allocates a `{ x, y }` literal inside the datum loop, which runs
+> `barSeries.ts:<line>` allocates a `{ x, y }` literal inside the datum loop, which runs
 > once per datum (1e6 on `high-perf-bar`). The surrounding code uses a pre-allocated
-> scratch object for exactly this reason (`barSeries.ts:237`). Mutate the scratch
+> scratch object for exactly this reason (`nodeDatumParamsScratch`). Mutate the scratch
 > object instead. Evidence: `/benchmarks high-perf-bar high-perf-bar-stacked` —
 > Initial Load is the affected measure.
 

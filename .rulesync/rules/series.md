@@ -41,7 +41,7 @@ For any optimisation work — scene-change detection, batched property updates, 
 
 ## Module System Integration
 
-Each series is a `SeriesModuleDefinition` (`packages/ag-charts-core/src/modules/moduleDefinition.ts`) in its `*SeriesModule.ts` file: `type: 'series'`, `name`, `version`, `chartType`, `options`, `themeTemplate`, `create` — see `barSeriesModule.ts`. What a module owns and how it is registered is covered by the `/module-definitions` skill.
+Each series is a `SeriesModuleDefinition` (`packages/ag-charts-core/src/modules/moduleDefinition.ts`) in its `*SeriesModule.ts` file: `type: 'series'`, `name`, `version`, `chartType`, `options`, `themeOptions`, `themeTemplate`, `create` — see `barSeriesModule.ts`. What a module owns and how it is registered is covered by the `/module-definitions` skill.
 
 ## Testing
 
