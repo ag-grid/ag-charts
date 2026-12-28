@@ -2,7 +2,13 @@
 root: false
 targets: ['*']
 description: 'Mock canvas/console contracts and shared-fixture discipline for AG Charts JSDOM tests'
-globs: ['**/*.test.ts', '**/test/**']
+globs:
+    [
+        'packages/ag-charts-*/**/*.test.ts',
+        'packages/ag-charts-*/**/test/**',
+        'libraries/ag-charts-test/**/*.test.ts',
+        'libraries/ag-charts-test/**/test/**',
+    ]
 ---
 
 # Test Harness Contracts
