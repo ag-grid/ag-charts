@@ -49,7 +49,9 @@ export const AxisInteractionModule: PluginModuleDefinition<never> = {
     version: VERSION,
     contributes: [
         { path: 'axes[].listeners.click', options: callback },
+        { path: 'axes[].listeners.doubleClick', options: callback },
         { path: 'listeners.axisClick', options: callback },
+        { path: 'listeners.axisDoubleClick', options: callback },
     ],
     create: (ctx) => new AxisInteraction(ctx),
 };
@@ -62,6 +64,7 @@ Each contribution:
     else the chart host.
 -   `options`: validation for the subtree, or one validator for a leaf such as a callback. Omit it to
     keep whatever the chart defs already declare there.
+-   `themeOptions`: validation for theme overrides at the path, where their shape differs from `options`.
 -   `themeTemplate`: defaults merged at the path.
 -   `chartTypes` / `axisTypes` / `seriesTypes`: where the location applies. A contribution without
     `chartTypes` inherits the definition's; omitting the list applies everywhere, while an empty list
@@ -134,6 +137,7 @@ fix imports the reported module from the package its owner's `enterprise` flag n
 ## Checklist for a new module
 
 1. Write the definition with `type`, `name`, `version`, `create`, and `options`/`themeTemplate`.
+   Chart, axis and series definitions also require `themeOptions`.
    Put undocumented keys inside the `options` literal with `...undocumentedDefs({...})`, never by
    assigning onto it afterwards, which keeps it out of tree-shaking (see the `api-contracts` rule).
 2. Declare `contributes` only if the implied location is wrong or incomplete. It replaces the

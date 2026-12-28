@@ -71,9 +71,9 @@ the threshold on a single PR.
 
 | Tier | Runs | Where |
 |------|------|-------|
-| 1 | per datum, per `SERIES_UPDATE` — up to 1e6 | `chart/series/**`, `enterprise/src/series/**`, `chart/data/data-model/**`, `chart/data/{dataModel,dataSet,processors,aggregateFunctions}.ts`, core `chart/aggregation.ts`, `data/**`, `geometry/**`, `text/textWrapper.ts` |
-| 2 | per animation frame, per node | core `scene/**`, `motion/**`, `chart/marker/**`, `series/**/*Node.ts`, `series/**/*Shape.ts` |
-| 3 | per pointer move, data transaction or chart update | `chart/interaction/**`, the rest of `chart/data/**`, `chart/axis/**`, `chart/tooltip/**`, `chart/series/{seriesAreaManager,pickManager}.ts`, core `chart/scale/**`, `dom/**`, `enterprise/src/features/**`, `chart.ts` |
+| 1 | per datum, per `SERIES_UPDATE` — up to 1e6 | `chart/series/**`, `enterprise/src/series/**`, `chart/data/data-model/**`, `chart/data/{dataModel,dataSet,processors,aggregateFunctions}.ts`, core `chart/{aggregation,cartesianSeriesUtil}.ts`, `data/**`, `geometry/**`, `structures/bandedStructure.ts`, `text/textWrapper.ts` |
+| 2 | per animation frame, per node | core `scene/**`, `motion/**`, `chart/marker/**`, `series/**/*Node.ts`, `series/**/*Shape.ts`, core `chart/{markerShapes,markerUtil}.ts`, `rendering/{canvasUtil,pixel,svgUtil}.ts` |
+| 3 | per pointer move, data transaction or chart update | `chart/interaction/**`, the rest of `chart/data/**`, `chart/axis/**`, `chart/tooltip/**`, `chart/series/{seriesAreaManager,pickManager}.ts`, core `chart/scale/**`, core `time/timeFormatUtil.ts`, `dom/**`, `enterprise/src/features/**`, `chart.ts` |
 | 4 | once per bundle load | `module/**`, `module-bundles/**`, `main.ts` — a size-limit question, not a benchmark one |
 
 The globs in `tools/hot-paths/hot-path-index.json` are authoritative; where two overlap, the most
@@ -110,9 +110,9 @@ State the frequency, then the cost, then the evidence. A hot-path finding that s
 attention without directing it.
 
 > **P1 — Per-datum allocation in `barSeries.createNodeData()`**
-> `barSeries.ts:412` allocates a `{ x, y }` literal inside the datum loop, which runs
+> `barSeries.ts:<line>` allocates a `{ x, y }` literal inside the datum loop, which runs
 > once per datum (1e6 on `high-perf-bar`). The surrounding code uses a pre-allocated
-> scratch object for exactly this reason (`barSeries.ts:237`). Mutate the scratch
+> scratch object for exactly this reason (`nodeDatumParamsScratch`). Mutate the scratch
 > object instead. Evidence: `/benchmarks high-perf-bar high-perf-bar-stacked` —
 > Initial Load is the affected measure.
 

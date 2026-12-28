@@ -18,7 +18,7 @@ CartesianSeries takes a single `TTypes extends CartesianSeriesTypes` generic par
 ```typescript
 interface MySeriesTypes extends CartesianSeriesTypes {
     readonly node: MyNode; // Scene graph node type
-    readonly options: AgMySeriesOptions; // API options type
+    readonly options: NormalisedMySeriesOwnOptions; // Normalised options type from ag-charts-core
     readonly datum: MyNodeDatum;
     readonly label: MyLabelDatum; // Often same as datum
     readonly context: MySeriesNodeDataContext;
@@ -32,7 +32,7 @@ Individual types are accessed via extractors (`NodeOf<T>`, `DatumOf<T>`, `Contex
 
 ## Rules
 
--   **Enterprise series** use the `_ModuleSupport.` prefix for all imported base types (`_ModuleSupport.CartesianSeriesTypes`, `_ModuleSupport.AbstractBarSeries<MySeriesTypes>`, `_ModuleSupport.Rect<MyNodeDatum>`, …).
+-   **Enterprise series** use the `_ModuleSupport.` prefix for base types imported from community (`_ModuleSupport.CartesianSeriesTypes`, `_ModuleSupport.AbstractBarSeries<MySeriesTypes>`, …). Scene graph classes such as `Rect` are imported from `ag-charts-core`.
 -   **Bar-like series** extend `AbstractBarSeriesTypes` / `AbstractBarSeries` instead of the cartesian bases.
 -   **Template base classes** (e.g. OHLC): the base types interface leaves subclass-varying members open (`node: OhlcBaseNode<OhlcNodeDatum>`), the abstract base takes `TTypes extends OhlcSeriesBaseTypes`, and each concrete series narrows `node`/`options`. See `ohlcSeriesBase.ts`.
 -   **Context type**: use `CartesianSeriesNodeDataContext<TDatum, TLabel>` (or `AbstractBarSeriesNodeDataContext`) — not `SeriesNodeDataContext`, which lacks the required `scales` and `visible` properties.

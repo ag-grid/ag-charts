@@ -13,15 +13,15 @@ globs: ['packages/ag-charts-community/src/module-support.ts']
 
 The barrel prevents tree-shaking — when any enterprise module destructures from `_ModuleSupport`, **all** runtime exports are included in the bundle. Adding exports here increases bundle size for every enterprise consumer, even if only one module uses the new export.
 
-## Before adding to module-support.ts
+## The barrel may only shrink
 
-Check whether the export can live in `ag-charts-core` instead. Only add to `module-support.ts` as a last resort when the function genuinely depends on community-internal classes (e.g., scene graph nodes).
+`exportAllowlist.test.ts` fails when `module-support.ts` exports a name, runtime or type, that is not in `module-support.allowlist.json`, and allowlists may only shrink. Do not add an export or an allowlist entry. Import the symbol from `ag-charts-core`, or reach the instance through the chart context (`ctx`).
 
 ## Approved alternatives
 
 1. **Pure utility functions** with no community-package dependencies → place in `ag-charts-core` and import directly with `import { fn } from 'ag-charts-core'`
-2. **Functions/classes that depend on community internals** (e.g., `Selection`) → must stay in community; add to `module-support.ts` only if needed by enterprise
-3. **Type-only exports owned by `ag-charts-core` or `ag-charts-types`** → `import type` from that package directly; type-only imports are erased at compile time and do not affect bundling. Community-owned types that enterprise needs go through `_ModuleSupport` (see `entry-point-hygiene.md`)
+2. **Functions/classes that depend on community internals** → stay in community; enterprise uses an export already on the barrel, or reaches the instance through the chart context (`ctx`)
+3. **Type-only exports owned by `ag-charts-core` or `ag-charts-types`** → `import type` from that package directly; type-only imports are erased at compile time and do not affect bundling. Community-owned types already on the barrel are used through `_ModuleSupport` (see `entry-point-hygiene.md`)
 
 ## Examples
 
@@ -31,9 +31,12 @@ import { computeColorBins } from 'ag-charts-core';
 // GOOD: type-only import from core
 import type { GradientColorStop } from 'ag-charts-core';
 
-// GOOD: community-dependent class, accessed via _ModuleSupport
-const { Selection } = _ModuleSupport;
+// GOOD: scene graph classes live in ag-charts-core
+import { Selection } from 'ag-charts-core';
 
-// AVOID: adding pure functions to module-support.ts
+// GOOD: community-dependent class already on the barrel, accessed via _ModuleSupport
+const { AbstractBarSeries } = _ModuleSupport;
+
+// AVOID: adding exports to module-support.ts (exportAllowlist.test.ts fails)
 export { myPureHelper } from './utils/myHelper'; // should be in ag-charts-core
 ```
