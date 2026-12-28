@@ -17,8 +17,9 @@ fades, per-frame invariants — is asserted structurally over the whole animatio
 ## Core APIs
 
 -   `const frames = spyOnAnimationFrames()` — declare at `describe` scope (it registers
-    `beforeEach`/`afterEach`). Returns `{ runToEnd, captureAnimationFrames, captureUpdate }`.
-    Animations progress incrementally frame-by-frame, exactly as a browser would render.
+    `beforeEach`/`afterEach`). Returns `{ runToEnd, captureAnimationFrames, captureUpdate,
+    captureSnap, isAnimating }`. Animations progress incrementally frame-by-frame, exactly as a
+    browser would render.
 -   `createSceneGeometrySampler(chart)` — samples the whole scene per frame into a
     `SceneGeometrySample` (a `Map` keyed like `series[0]/rect[Q1]`, `series[0]/path[stroke]`,
     `axis[bottom]/text[l:w3]`).
@@ -73,9 +74,9 @@ fades, per-frame invariants — is asserted structurally over the whole animatio
 
 Series toggles and some data updates snap structurally at frame 0 (marker sets swap, label groups
 flip `visible`, re-entering rects arrive from a null-x placeholder), which trips `captureUpdate`'s
-whole-scene start anchor. Hand-roll the capture in those CASEs (settle → sample → act →
-`captureAnimationFrames` → `runToEnd` → assert only the end anchor) — see `captureFrom` in
-`lineSeries.test.ts` and `captureToggle` in `barSeries.test.ts`.
+whole-scene start anchor. Use `frames.captureSnap(chart, sampler, action)` in those CASEs: the same
+flow, asserting only the end anchor — see `captureFrom` in `lineSeries.test.ts` and `captureToggle`
+in `barSeries.test.ts`.
 
 A property that snaps this way is pinned `constant` — it sits at its settled value from the first
 captured frame — not `any`. See the `constant`-across-frames note in the vocabulary above.

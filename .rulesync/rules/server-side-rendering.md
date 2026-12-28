@@ -25,6 +25,7 @@ Use the `globalsProxy` pattern for all browser APIs:
 | `Path2D`          | `getPath2D()`          | `ag-charts-core/src/dom/globalsProxy.ts` |
 | `DOMMatrix`       | `getDOMMatrix()`       | `ag-charts-core/src/dom/globalsProxy.ts` |
 | `Image`           | `getImage()`           | `ag-charts-core/src/dom/globalsProxy.ts` |
+| `ResizeObserver`  | `getResizeObserver()`  | `ag-charts-core/src/dom/globalsProxy.ts` |
 
 ### Wrong - Direct Global Access
 
