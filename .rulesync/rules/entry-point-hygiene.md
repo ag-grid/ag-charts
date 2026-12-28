@@ -21,11 +21,12 @@ Tree-shakability is not a sufficient justification. Tree-shaking only affects ru
 
 ## How to apply
 
-Route internals through the restricted barrel, not `main.ts`:
+Keep internals out of `main.ts`:
 
-- **Community internals** → `module-support.ts` (re-exported as `_ModuleSupport`). See `module-support.md` for the bundle-cost discipline on that barrel.
+- **Code both packages need** → `ag-charts-core`.
+- **Community internals** → the chart context (`ctx`), or an export already on the restricted barrel `module-support.ts` (re-exported as `_ModuleSupport`). That barrel may only shrink, so do not add to it; see `module-support.md`.
 
-Community-owned type-only exports belong in `_ModuleSupport` too (`export type { ... }`); types owned by `ag-charts-core` or `ag-charts-types` are imported from those packages directly (see `module-support.md`). Direct-import ergonomics or type-identity concerns are not a reason to elevate a type to the default surface — the `_ModuleSupport` namespace preserves structural identity equally well.
+Community-owned types already on the barrel are used through `_ModuleSupport`; types owned by `ag-charts-core` or `ag-charts-types` are imported from those packages directly (see `module-support.md`). Direct-import ergonomics or type-identity concerns are not a reason to elevate a type to the default surface — the `_ModuleSupport` namespace preserves structural identity equally well.
 
 ## Examples
 
@@ -50,4 +51,4 @@ Promotion to `main.ts` requires all of:
 2. Coverage under the semantic-versioning and breaking-change policy.
 3. A stable definition in `ag-charts-types` (for options) or a stable exported contract.
 
-If any of those is missing, the symbol is not public. Keep it in `_ModuleSupport`.
+If any of those is missing, the symbol is not public. Keep it out of `main.ts`.
