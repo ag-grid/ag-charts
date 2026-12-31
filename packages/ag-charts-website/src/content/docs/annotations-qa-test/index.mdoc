@@ -1,0 +1,316 @@
+---
+title: 'Annotations QA Test'
+enterprise: true
+---
+
+Temporary page for the annotation changes in QA for 37.1.0: anchor points, note markers and event markers.
+
+| Feature                         | Ticket                                                                                                                                                                                               | PR                                                                                                               |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| [Anchor Points](#anchor-points) | [AG-19823](https://ag-grid.atlassian.net/browse/AG-19823), which also covers [AG-12090](https://ag-grid.atlassian.net/browse/AG-12090) and [AG-12091](https://ag-grid.atlassian.net/browse/AG-12091) | [#9693](https://github.com/ag-grid/ag-charts/pull/9693), [#9752](https://github.com/ag-grid/ag-charts/pull/9752) |
+| [Note Markers](#note-markers)   | [AG-19822](https://ag-grid.atlassian.net/browse/AG-19822)                                                                                                                                            | [#9723](https://github.com/ag-grid/ag-charts/pull/9723)                                                          |
+| [Event Markers](#event-markers) | [AG-12763](https://ag-grid.atlassian.net/browse/AG-12763)                                                                                                                                            | [#9743](https://github.com/ag-grid/ag-charts/pull/9743)                                                          |
+
+## Anchor Points
+
+An annotation point can be anchored to the series area as well as to an axis value, so that it stays in place when the chart is zoomed, panned or given new data. Each axis of a point is anchored separately.
+
+{% chartExampleRunner title="Anchor Points" name="anchor-points" type="generated" /%}
+
+```js format="snippet"
+{
+    initialState: {
+        annotations: [
+            {
+                type: 'text',
+                x: { offset: 20 },
+                y: { offset: 40 },
+                text: 'Top left corner',
+            },
+            {
+                type: 'horizontal-line',
+                value: { ratio: 0.5 },
+                text: { label: '50% of the height' },
+            },
+            {
+                type: 'arrow-up',
+                x: { __type: 'date', value: '2024-04-17' },
+                y: { ratio: 1, offset: -40 },
+            },
+            // ... other annotations
+        ],
+    },
+}
+```
+
+In this example:
+
+- The 'Top left corner' text is anchored on both axes, so it does not move.
+- The '50% of the height' line stays halfway up the series area.
+- The arrow mixes both kinds of anchor. It follows its date on the x-axis, and its tip stays 40 pixels above the bottom of the series area.
+- The 'Follows the data' comment uses axis values, so it moves with the data.
+- Use the buttons to zoom and to change the y-axis range, and compare how each annotation moves.
+
+### Anchor Types
+
+| Coordinate       | Example                        | Position                                                                        |
+| ---------------- | ------------------------------ | ------------------------------------------------------------------------------- |
+| Axis value       | `y: 213.68`                    | At that value on the axis.                                                      |
+| Ratio            | `y: { ratio: 0.5 }`            | A proportion of the series area's width or height, from `0` to `1`.             |
+| Offset           | `y: { offset: 10 }`            | A distance in pixels.                                                           |
+| Ratio and offset | `y: { ratio: 1, offset: -40 }` | The ratio plus the offset. Here, 40 pixels above the bottom of the series area. |
+
+Ratios and offsets are measured from the left edge of the series area for `x`, and from the top edge for `y`.
+
+Anchors are set in `initialState` or `setState()`. Annotations drawn from the toolbar always use axis values.
+
+### Supported Annotation Types
+
+| Annotation                             | Type                                                                      | Ratio and Offset                                                            |
+| -------------------------------------- | ------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| Line                                   | `line`                                                                    | Yes, on `start` and `end`                                                   |
+| Horizontal and vertical lines          | `horizontal-line`, `vertical-line`                                        | Yes, on `value`                                                             |
+| Arrow                                  | `arrow`                                                                   | Yes, on `start` and `end`                                                   |
+| Arrow up and down                      | `arrow-up`, `arrow-down`                                                  | Yes, on `x` and `y`                                                         |
+| Text                                   | `text`                                                                    | Yes, on `x` and `y`                                                         |
+| Comment                                | `comment`                                                                 | Yes, on `x` and `y`                                                         |
+| Note                                   | `note`                                                                    | Yes, on `x` and `y`                                                         |
+| Callout                                | `callout`                                                                 | Yes, on `start` and `end`                                                   |
+| [Event marker](#event-marker-position) | `event-marker`                                                            | Partly: `y` only takes a ratio and offset, and `x` only takes an axis value |
+| Channels                               | `parallel-channel`, `disjoint-channel`                                    | No                                                                          |
+| Fibonacci retracements                 | `fibonacci-retracement`, `fibonacci-retracement-trend-based`              | No                                                                          |
+| Measurers                              | `date-range`, `price-range`, `date-price-range`, `quick-date-price-range` | No                                                                          |
+
+Annotations of any type are only supported in cartesian charts, so none can be used with a pie series.
+
+### Ratio and Offset
+
+This example has a single arrow on a scatter series, with both axes fixed from 0 to 100 and no zoom.
+
+{% chartExampleRunner title="Ratio and Offset" name="anchor-sliders" type="generated" /%}
+
+In this example:
+
+- Use the ratio sliders to move the tip of the arrow. As the axes run from 0 to 100, a ratio of `0.5` is at 50 on the axis.
+- Use the offset sliders to move it from there by a number of pixels. A positive offset moves it right or down.
+- Resize the browser. The offset stays the same number of pixels, while the ratio scales with the chart.
+
+### Comment
+
+This example has a single comment on the same chart.
+
+{% chartExampleRunner title="Comment" name="comment-sliders" type="generated" /%}
+
+In this example:
+
+- Use the ratio and offset sliders to move the comment. Its bottom left corner is at the anchor point.
+
+### Channel Points
+
+This example sets a ratio and offset on each point of a channel. This is not currently supported, as channels take axis values only.
+
+{% chartExampleRunner title="Channel Points" name="channel-sliders" type="generated" /%}
+
+In this example:
+
+- The sliders set the ratio and offset of the channel's start and end points, and its height at each end.
+- The channel is not drawn. The console shows a warning for each coordinate that is set to a ratio and offset.
+- The count above the chart shows that the channel is still added to the chart state, without its coordinates.
+
+### Comment on a Pie
+
+This example sets a ratio and offset on a comment in a pie chart. This is not currently supported, as annotations are only available in cartesian charts.
+
+{% chartExampleRunner title="Comment on a Pie" name="pie-comment" type="generated" /%}
+
+In this example:
+
+- The sliders set the ratio and offset of the comment.
+- The comment is not drawn. The console shows a warning that the `annotations` option is not supported by the `pie` series.
+- The count above the chart shows that the comment is not added to the chart state.
+
+### Moving Anchored Annotations
+
+Anchored annotations can be dragged, moved with the arrow keys, and copied and pasted like any other. Each coordinate keeps its anchor type and only its value changes.
+
+{% chartExampleRunner title="Moving Anchored Annotations" name="anchor-moving" type="generated" /%}
+
+In this example:
+
+- Drag each line and check its coordinates above the chart.
+- The 'Ratio' line updates its `ratio`, and the 'Offset' line updates its `offset`.
+- The 'Ratio and Offset' line keeps its `ratio` and updates its `offset`.
+- The 'Axis Value' line updates its value on the axis.
+- Select a line, then press {% kbd "^ Ctrl" /%}+{% kbd "C" /%} and {% kbd "^ Ctrl" /%}+{% kbd "V" /%}. The copy has the same anchor type.
+
+The [magnet](./annotations/#magnet) only snaps coordinates that use axis values.
+
+### Anchors in the Settings Dialogue
+
+The 'Coordinates' tab of the settings dialogue shows inputs for axis values only. In the example above, open the settings of the 'Axis Value' line to see the tab, then those of the 'Ratio' line, which has no 'Coordinates' tab.
+
+Axis labels and shading are likewise only shown for axis values.
+
+## Note Markers
+
+The symbol of a `note` annotation is a marker, with a configurable shape, size, fill, stroke and label.
+
+{% chartExampleRunner title="Note Markers" name="note-markers" type="generated" /%}
+
+```js format="snippet"
+{
+    initialState: {
+        annotations: [
+            {
+                type: 'note',
+                x: { __type: 'date', value: '2024-04-15' },
+                y: 213.17,
+                text: 'Circle with a label',
+                marker: {
+                    shape: 'circle',
+                    size: 26,
+                    fill: 'seagreen',
+                    label: { text: 'A', color: 'white' },
+                },
+            },
+            // ... other annotations
+        ],
+    },
+}
+```
+
+In this example:
+
+- Hover each note to see its text.
+- The first note has no `marker` options, so it uses the default `'note'` shape.
+- `label.text` replaces the lines in the `'note'` shape, or is drawn in the middle of any other shape. Use a short text, such as a single letter.
+- The 'Image fill' note uses an [image fill](./fills-strokes/#images), which can show a user's avatar.
+- `shape` can be `'note'` or any named [marker shape](./markers/). A custom shape function is not supported, as annotations are saved as state.
+
+To style the markers of all notes, including those drawn from the toolbar, use `theme.overrides.common.annotations.note.marker`.
+
+The note's own `fill`, `fillOpacity`, `stroke`, `strokeOpacity` and `strokeWidth` options are deprecated in favour of the same options on `marker`.
+
+## Event Markers
+
+Event markers show events, such as earnings or news, along the bottom of the chart. They are supplied by your application, and are available in Financial Charts and in any chart that supports annotations.
+
+{% chartExampleRunner title="Event Markers" name="event-markers" type="generated" /%}
+
+```js format="snippet"
+{
+    initialState: {
+        annotations: [
+            {
+                type: 'event-marker',
+                x: { __type: 'date', value: '2024-04-10' },
+                marker: { label: { text: 'E' } },
+                tooltip: {
+                    heading: 'Earnings',
+                    data: [
+                        { label: 'EPS', value: '2.18' },
+                        { label: 'Estimate', value: '2.05' },
+                    ],
+                },
+            },
+            {
+                type: 'event-marker',
+                x: { __type: 'date', value: '2024-04-24' },
+                marker: { fill: 'seagreen', label: { text: 'D' } },
+                tooltip: '<b>Dividend</b><br>0.25 per share',
+            },
+            // ... other events
+        ],
+    },
+}
+```
+
+In this example:
+
+- Hover the 'E' marker to see a structured tooltip, and the 'D' marker to see an HTML string.
+- Hover the 'N' marker to see a web page, loaded in an `<iframe>`.
+- The 'Product launch' marker has no label.
+- `marker` takes the same options as [Note Markers](#note-markers).
+- The 'S' and 'N' events are on the same day. The 'N' marker is raised above the other with `y: { ratio: 1, offset: -40 }`.
+- Zoom and pan the chart. The markers follow their dates and stay at the bottom of the chart.
+
+Event markers are read only. They cannot be drawn from the toolbar, selected, dragged, copied or deleted by the user.
+
+### Event Marker Position
+
+- `x` is the axis value of the event. It cannot be a ratio or offset.
+- `y` is the distance of the marker's bottom edge from the top of the series area, as a `ratio`, an `offset` or both. By default, the marker is 4 pixels above the bottom of the series area.
+
+Markers that overlap are drawn on top of each other, with later events in front.
+
+### Event Marker Tooltips
+
+`tooltip` can be an HTML string, or an object with the `heading`, `title`, `symbol` and `data` of a [tooltip renderer](./tooltips/) result. A marker without a `tooltip` shows none.
+
+Tooltip strings are inserted as HTML, so escape any values that come from user input.
+
+To show a web page, such as a news story, use an `<iframe>` in the string. Both your site and the page's own site must allow it.
+
+### Showing and Hiding Events
+
+Set `visible: false` on an event marker to hide it. To change it at runtime, update the annotations from `getState()` and pass them to `setState()`.
+
+{% chartExampleRunner title="Showing and Hiding Events" name="event-markers-updates" type="generated" /%}
+
+```js
+function showEvents(label) {
+    const state = chart.getState();
+    const annotations = state.annotations?.map((annotation) =>
+        annotation.type === 'event-marker'
+            ? { ...annotation, visible: label === 'all' || annotation.marker?.label?.text === label }
+            : annotation
+    );
+    chart.setState({ ...state, annotations });
+}
+```
+
+In this example:
+
+- Draw an annotation from the toolbar, then use the buttons to show and hide the events. The drawing is kept.
+- All of the markers are styled by `theme.overrides.common.annotations['event-marker'].marker`.
+- This is a standard line chart, rather than a Financial Chart.
+
+### Event Marker Keyboard Navigation
+
+- {% kbd "⇥ Tab" /%} to the annotations, then use {% kbd "↑" /%} and {% kbd "↓" /%} to move between them.
+- The tooltip opens when a marker is focused.
+- {% kbd "Esc" /%} closes the tooltip and keeps the focus on the marker.
+
+## Save & Restore
+
+Anchors, note markers and event markers are all part of the annotations in the [Chart State](./api-state/).
+
+{% chartExampleRunner title="Save and Restore" name="save-restore" type="generated" /%}
+
+In this example:
+
+- Move the line and the note, click 'Save', then 'Clear' and 'Restore'. Everything returns to where it was saved.
+- Resize the browser between 'Save' and 'Restore'. The line stays at the same ratio and offset.
+- Click 'Restore Older Note' to restore a note that sets the deprecated `fill` and `stroke` options. Its marker is drawn with those colours.
+
+## API Reference
+
+{% tabs %}
+
+{% tabItem id="AgEventMarkerAnnotation" label="Event Marker" %}
+{% apiReference id="AgEventMarkerAnnotation" /%}
+{% /tabItem %}
+
+{% tabItem id="AgNoteAnnotation" label="Note" %}
+{% apiReference id="AgNoteAnnotation" /%}
+{% /tabItem %}
+
+{% tabItem id="AgAnnotationMarker" label="Marker" %}
+{% apiReference id="AgAnnotationMarker" /%}
+{% /tabItem %}
+
+{% tabItem id="AgAnnotationSeriesAreaPosition" label="Anchor Position" %}
+{% apiReference id="AgAnnotationSeriesAreaPosition" /%}
+{% /tabItem %}
+
+{% /tabs %}

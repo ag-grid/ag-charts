@@ -1,0 +1,46 @@
+<div class="example-controls">
+    <div class="controls-row">
+        <label for="startXRatio">Start X Ratio:</label>
+        <input type="range" id="startXRatio" min="0" max="1" value="0.2" step="0.05" oninput="updateChannel()" />
+        <span id="startXRatioValue" class="slider-value">0.2</span>
+        <label for="startXOffset">Start X Offset:</label>
+        <input type="range" id="startXOffset" min="-100" max="100" value="0" step="5" oninput="updateChannel()" />
+        <span id="startXOffsetValue" class="slider-value">0</span>
+    </div>
+    <div class="controls-row">
+        <label for="startYRatio">Start Y Ratio:</label>
+        <input type="range" id="startYRatio" min="0" max="1" value="0.5" step="0.05" oninput="updateChannel()" />
+        <span id="startYRatioValue" class="slider-value">0.5</span>
+        <label for="startYOffset">Start Y Offset:</label>
+        <input type="range" id="startYOffset" min="-100" max="100" value="0" step="5" oninput="updateChannel()" />
+        <span id="startYOffsetValue" class="slider-value">0</span>
+    </div>
+    <div class="controls-row">
+        <label for="endXRatio">End X Ratio:</label>
+        <input type="range" id="endXRatio" min="0" max="1" value="0.8" step="0.05" oninput="updateChannel()" />
+        <span id="endXRatioValue" class="slider-value">0.8</span>
+        <label for="endXOffset">End X Offset:</label>
+        <input type="range" id="endXOffset" min="-100" max="100" value="0" step="5" oninput="updateChannel()" />
+        <span id="endXOffsetValue" class="slider-value">0</span>
+    </div>
+    <div class="controls-row">
+        <label for="endYRatio">End Y Ratio:</label>
+        <input type="range" id="endYRatio" min="0" max="1" value="0.1" step="0.05" oninput="updateChannel()" />
+        <span id="endYRatioValue" class="slider-value">0.1</span>
+        <label for="endYOffset">End Y Offset:</label>
+        <input type="range" id="endYOffset" min="-100" max="100" value="0" step="5" oninput="updateChannel()" />
+        <span id="endYOffsetValue" class="slider-value">0</span>
+    </div>
+    <div class="controls-row">
+        <label for="startHeight">Start Height:</label>
+        <input type="range" id="startHeight" min="0" max="100" value="20" step="1" oninput="updateChannel()" />
+        <span id="startHeightValue" class="slider-value">20</span>
+        <label for="endHeight">End Height:</label>
+        <input type="range" id="endHeight" min="0" max="100" value="40" step="1" oninput="updateChannel()" />
+        <span id="endHeightValue" class="slider-value">40</span>
+    </div>
+    <div class="controls-row">
+        <span id="annotationCount"></span>
+    </div>
+</div>
+<div id="myChart"></div>
