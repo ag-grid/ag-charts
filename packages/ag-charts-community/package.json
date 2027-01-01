@@ -71,7 +71,7 @@
     "jest-image-snapshot": "^6.5.2",
     "path2d": "^0.3.4",
     "skia-canvas": "^3.0.8",
-    "timezone-mock": "1.4.3",
+    "timezone-mock": "1.4.4",
     "typescript": "~5.9.3",
     "vitest": "2.1.9"
   },
